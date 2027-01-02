@@ -289,10 +289,10 @@ test('runner infers baseURL from a single webServer port unless use overrides it
   const { path, root } = await spec(t, `
     import assert from 'node:assert/strict';
     import { test } from '@playwright/test';
-    test('request uses baseURL', async ({ baseURL, request }) => {
+    test('request uses baseURL', async ({ baseURL, request }, { project }) => {
       assert.ok(['http://localhost:${port}', 'http://localhost:${port}/explicit/'].includes(baseURL));
       assert.equal(await (await request.get('probe')).text(), new URL('probe', baseURL).pathname);
-      console.log('baseURL:' + baseURL);
+      console.log(project.name + ':' + baseURL);
     });
   `);
   const config = join(root, 'playwright.config.mjs');
@@ -303,12 +303,11 @@ test('runner infers baseURL from a single webServer port unless use overrides it
     };
   `);
   const { stdout } = await run(path, '--config', config, '--executable-path', '/missing-browser');
-  const lines = stdout.trim().split('\n');
-  // The two projects run in parallel workers, so their log lines can arrive in either order.
-  assert.deepEqual(lines.slice(0, 2).sort(), [
-    'baseURL:http://localhost:' + port, 'baseURL:http://localhost:' + port + '/explicit/',
-  ].sort());
-  assert.equal(lines[2], '2 passed, 0 failed, 0 skipped');
+  // Projects without dependencies run in parallel, so either can finish first.
+  assert.deepEqual(stdout.trim().split('\n').sort(), [
+    '2 passed, 0 failed, 0 skipped',
+    'explicit:http://localhost:' + port + '/explicit/', 'inferred:http://localhost:' + port,
+  ]);
 });
 
 test('page waitForURL matches current and future URLs, and resolves strings against baseURL only', live, async (t) => {
