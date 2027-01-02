@@ -2219,7 +2219,7 @@ export class Page extends DirectPage {
     return sessionId;
   }
 
-  static async resetForRecycle(client, browserContextId, targetId, sessionId, frameId, origins = [], { keepName = false } = {}) {
+  static async resetForRecycle(client, browserContextId, targetId, sessionId, frameId, origins = [], { keepName = false, maxHeap = Infinity } = {}) {
     let currentFrameId = frameId;
     const { promise: loaded, resolve: onLoaded, reject: onLoadErr } = Promise.withResolvers();
     void loaded.catch(() => {});
@@ -2280,10 +2280,12 @@ export class Page extends DirectPage {
           ['Network.clearBrowserCache', {}, sessionId],
           ['Browser.resetPermissions', { browserContextId }],
           ['Page.resetNavigationHistory', {}, sessionId],
+          ['Runtime.getHeapUsage', {}, sessionId],
           ['Target.getTargets', {}],
         ];
         const results = await runBatch(clearBatch);
-        const targets = results.at(-1)?.targetInfos ?? [];
+        const [{ totalSize, embedderHeapUsedSize = 0, backingStorageSize = 0 }, { targetInfos: targets }] = results.slice(-2);
+        if (totalSize + embedderHeapUsedSize + backingStorageSize > maxHeap) throw new Error('The page holds too much memory to recycle');
         const ctxTargets = targets.filter(t => t.browserContextId === browserContextId && (keepName ? t.type === 'page' : t.type !== 'browser_ui'));
         if (ctxTargets.length !== 1 || ctxTargets[0].targetId !== targetId || ctxTargets[0].type !== 'page') {
           throw new Error('BrowserContext had unexpected targets during recycle');

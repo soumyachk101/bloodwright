@@ -170,7 +170,7 @@ export function resolveConfig({ config, root, path }, overrides = {}) {
   linkProjects(projects);
   const all = projects.map(({ project }) => project);
   return {
-    givenMetadata, configDir: root, path, projects, webServers, tsconfig: overrides.tsconfig ?? folder(config.tsconfig), build: config.build,
+    givenMetadata, choosesWorkers: (overrides.workers ?? config.workers) === undefined, configDir: root, path, projects, webServers, tsconfig: overrides.tsconfig ?? folder(config.tsconfig), build: config.build,
     retryStrategy: first(config.retryStrategy, 'immediate'), captureGitInfo: config.captureGitInfo, shuffle: overrides.shuffle,
     globalSetups: list(config.globalSetup).map(id => resolveScript(id, root)), globalTeardowns: list(config.globalTeardown).map(id => resolveScript(id, root)),
     config: {
@@ -189,7 +189,7 @@ export function resolveConfig({ config, root, path }, overrides = {}) {
       reportSlowTests: first(config.reportSlowTests, { max: 5, threshold: 300_000 }), shard: first(overrides.shard, config.shard, null),
       tags, updateSnapshots: updateSnapshots ?? 'default',
       updateSourceMethod: first(overrides.updateSourceMethod, config.updateSourceMethod, 'patch'), version: playwrightVersion,
-      workers: workerCount(overrides.workers ?? config.workers), webServer: Array.isArray(config.webServer) ? null : config.webServer ?? null,
+      workers: workerCount(overrides.workers ?? config.workers ?? '50%'), webServer: Array.isArray(config.webServer) ? null : config.webServer ?? null,
     },
   };
 }
@@ -243,7 +243,7 @@ export async function decodeConfig(text) {
   return again;
 }
 
-export function workerCount(workers = 1) {
+export function workerCount(workers) {
   if (typeof workers === 'string' && /^\d+%$/.test(workers) && parseInt(workers) > 0) {
     return Math.max(1, Math.floor(availableParallelism() * parseInt(workers) / 100));
   }

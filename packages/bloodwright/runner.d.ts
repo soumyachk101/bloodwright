@@ -1378,6 +1378,7 @@ export interface RunTestsOptions extends LaunchOptions {
   workers?: RunnerConfig['workers'];
   grep?: Patterns;
   durations?: boolean;
+  /** Whether all workers use one browser. By default up to four share one when it is `chrome-headless-shell`. */
   shareBrowser?: boolean;
   updateSnapshots?: RunnerConfig['updateSnapshots'];
   ignoreSnapshots?: boolean;

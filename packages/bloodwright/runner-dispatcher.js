@@ -23,6 +23,8 @@ class JobRun {
   #running = new Map();
   #failed = new Set();
   #notRetriable = new Set();
+  /** Results of tests that lost the browser they shared. Each runs again in a worker with a browser of its own. */
+  #lost = new Map();
 
   constructor(job, state, onMaxFailures) {
     this.job = job;
@@ -37,10 +39,20 @@ class JobRun {
   begin({ testId, startTime }, { workerIndex, parallelIndex }) {
     const test = this.#remaining.get(testId);
     if (!test) return;
-    const result = Object.assign(test.begin(), { workerIndex, parallelIndex, startTime: new Date(startTime) });
+    const isResumed = Boolean(this.job.begun?.has(testId));
+    const result = Object.assign(this.#open(test), { workerIndex, parallelIndex, startTime: new Date(startTime) });
     this.#running.set(testId, { test, result, steps: new Map() });
     this.current = { test, result };
-    this.#state.reporter.onTestBegin(test, result);
+    if (!isResumed) this.#state.reporter.onTestBegin(test, result);
+  }
+
+  /** The result to fill in: a new one, or the one that an ended browser left open. */
+  #open(test) {
+    const begun = this.job.begun?.get(test.id);
+    if (!begun) return test.begin();
+    this.job.begun.delete(test.id);
+    test.results.push(begun);
+    return begun;
   }
 
   stepBegin({ testId, stepId, parentStepId, title, subtitle, category, location, params, wallTime }) {
@@ -77,13 +89,20 @@ class JobRun {
     this.#state.reporter[stream === 'stdout' ? 'onStdOut' : 'onStdErr'](chunk, test, result);
   }
 
-  end({ testId, duration, status, expectedStatus, errors, annotations, timeout, attachments, canRetry }) {
+  end({ testId, duration, status, expectedStatus, errors, annotations, timeout, attachments, canRetry }, { lostBrowser }) {
     const running = this.#running.get(testId);
     if (!running) return;
     if (this.#isStopped()) [status, errors] = ['interrupted', []];
     this.#running.delete(testId);
-    this.#remaining.delete(testId);
     const { test, result } = running;
+    // Another test can have ended the browser. A serial suite can only run again as a whole, which its retries decide.
+    if (lostBrowser && !['passed', 'skipped', 'interrupted'].includes(status) && ![...suitesOf(test)].some(suite => suite.mode === 'serial')) {
+      test.results.pop();
+      this.#lost.set(testId, Object.assign(result, { steps: [], attachments: [] }));
+      this.current = undefined;
+      return;
+    }
+    this.#remaining.delete(testId);
     Object.assign(result, { duration, status, errors, error: errors[0], annotations });
     result.attachments.push(...attachments);
     Object.assign(test, { annotations: [...annotations], expectedStatus, timeout });
@@ -110,8 +129,9 @@ class JobRun {
 
   #failWith(test, errors) {
     const running = this.#running.get(test.id);
-    const result = running?.result ?? test.begin();
-    if (!running) this.#state.reporter.onTestBegin(test, result);
+    const isResumed = Boolean(this.job.begun?.has(test.id));
+    const result = running?.result ?? this.#open(test);
+    if (!running && !isResumed) this.#state.reporter.onTestBegin(test, result);
     this.#running.delete(test.id);
     Object.assign(result, { errors: [...errors], error: errors[0], status: errors.length ? 'failed' : 'skipped' });
     this.#report(test, result);
@@ -143,6 +163,10 @@ class JobRun {
 
   /** What is left to do after the worker finished the job: nothing, or tests for a fresh worker. */
   finish({ errors = [], failedSetup = [], exitError, isStopped = false }) {
+    if (this.#lost.size) {
+      const tests = inFileOrder([...this.#remaining.values()]);
+      return { didFail: true, next: { ...this.job, key: this.job.key + ' alone', isAlone: true, tests, begun: this.#lost } };
+    }
     if (!this.#remaining.size && !this.#failed.size && !errors.length && !exitError && !isStopped) return { didFail: false };
     if (errors.length) this.#skip(new Set(this.#remaining.keys()), errors);
     this.#skip(new Set(failedSetup));
@@ -274,13 +298,13 @@ export class Dispatcher {
       if (deferred) this.#queue.push(deferred);
       for (const { key } of [next, deferred].filter(Boolean)) this.#count(key, 1);
     }
-    if (didFail || workers > this.#demand.get(job.key)) await this.#retire(slot);
+    if (didFail || worker.lostBrowser || workers > this.#demand.get(job.key)) await this.#retire(slot);
   }
 
   #listener(run, worker) {
     return {
       testBegin: message => run.begin(message, worker),
-      testEnd: message => run.end(message),
+      testEnd: message => run.end(message, worker),
       stepBegin: message => run.stepBegin(message),
       stepEnd: message => run.stepEnd(message),
       attach: message => run.attach(message),

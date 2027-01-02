@@ -94,10 +94,11 @@ jobs:
       - run: npm test
       - name: Check Docker's limits on the browser's sandbox
         run: |
+          set -o pipefail
           for user in root pwuser; do
             docker run --rm --init --user $user -e HOME=/tmp -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo/packages/bloodwright \
               mcr.microsoft.com/playwright:v1.66.1-noble node --test --test-name-pattern='blocked sandbox' test/headless-shell.test.js | tee docker.log
-            ! grep -q SKIP docker.log
+            if grep -q SKIP docker.log; then exit 1; fi
           done
 
   native-driver:

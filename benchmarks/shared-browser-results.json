@@ -1,0 +1,3650 @@
+{
+  "host": {
+    "node": "v24.22.3",
+    "kernel": "6.8.0-1060-aws",
+    "cpus": 8,
+    "ramMiB": 32088
+  },
+  "browser": {
+    "version": "Google Chrome for Testing 156.0.8078.47",
+    "sha256": "230f0db8c5086182f46c59c867c0d461eb525d6552dfad226ea6b4d9ec249db2"
+  },
+  "shell": {
+    "version": "Google Chrome for Testing 161.0.8219.4",
+    "sha256": "f97d08df3502f909fdcaec1d608ae12b3e0e9b461aa9414e6335a43aa1c764ad"
+  },
+  "playwright": "Version 1.66.1",
+  "bloodwright": {
+    "before": "83b810a75f6ec7f915688ebcd9857ec51c477bdd",
+    "after": "16e50f893bf27a64d4e33621d2271265a681c58d"
+  },
+  "runs": 5,
+  "workers": 4,
+  "retries": 0,
+  "suites": [
+    {
+      "id": "todomvc",
+      "title": "Playwright TodoMVC",
+      "commit": "caf60ae7e953a04aca123fe2a356d2b2d7a81c00",
+      "tests": [
+        "tests/adding-todos/should-add-multiple-todos.spec.ts › Adding Todos › should add multiple todos",
+        "tests/adding-todos/should-add-single-todo.spec.ts › Adding Todos › should add single todo",
+        "tests/adding-todos/should-not-add-empty-todo.spec.ts › Adding Todos › should not add empty todo",
+        "tests/adding-todos/should-trim-whitespace-from-new-todo.spec.ts › Adding Todos › should trim whitespace from new todo",
+        "tests/completing-todos/should-complete-multiple-todos.spec.ts › Completing Todos › should complete multiple todos",
+        "tests/completing-todos/should-complete-single-todo.spec.ts › Completing Todos › should-complete-single-todo",
+        "tests/completing-todos/should-toggle-all-todos-complete.spec.ts › Completing Todos › should-toggle-all-todos-complete",
+        "tests/completing-todos/should-toggle-all-todos-incomplete.spec.ts › Completing Todos › should toggle all todos incomplete",
+        "tests/completing-todos/should-uncomplete-completed-todo.spec.ts › Completing Todos › should-uncomplete-completed-todo",
+        "tests/deleting-todos/should-clear-all-completed-todos.spec.ts › Deleting Todos › should-clear-all-completed-todos",
+        "tests/deleting-todos/should-delete-single-todo.spec.ts › Deleting Todos › should-delete-single-todo",
+        "tests/deleting-todos/should-delete-specific-todo-from-multiple.spec.ts › Deleting Todos › should-delete-specific-todo-from-multiple",
+        "tests/editing-todos/should-cancel-edit-on-escape.spec.ts › Editing Todos › should-cancel-edit-on-escape",
+        "tests/editing-todos/should-delete-todo-when-edited-to-empty.spec.ts › Editing Todos › should delete todo when edited to empty",
+        "tests/editing-todos/should-edit-todo-by-double-clicking.spec.ts › Editing Todos › should edit todo by double-clicking",
+        "tests/editing-todos/should-save-edit-on-blur.spec.ts › Editing Todos › should-save-edit-on-blur",
+        "tests/editing-todos/should-trim-whitespace-when-editing.spec.ts › Editing Todos › should trim whitespace when editing",
+        "tests/filtering-todos/should-filter-active-todos.spec.ts › Filtering Todos › should-filter-active-todos",
+        "tests/seed.spec.ts › seed",
+        "tests/todo-creation/add-multiple-todos.spec.ts › Todo Creation › Add multiple todos",
+        "tests/todo-creation/add-single-todo.spec.ts › Todo Creation › Add a single todo",
+        "tests/todo-creation/add-todo-special-chars.spec.ts › Todo Creation › Add todo with special characters",
+        "tests/todo-creation/prevent-empty-todo.spec.ts › Todo Creation › Prevent adding empty todo",
+        "tests/todo-creation/prevent-whitespace-todo.spec.ts › Todo Creation › Prevent adding whitespace-only todo"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 3061.8,
+          "minMs": 3004.6,
+          "maxMs": 3145.6,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1422.2,
+          "minPssMiB": 1408.7,
+          "maxPssMiB": 1444.9,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 1255.7,
+          "minMs": 1233.7,
+          "maxMs": 1280.5,
+          "speedupVsStock": 2.4383212550768496,
+          "medianPssMiB": 906.4,
+          "minPssMiB": 896.5,
+          "maxPssMiB": 916.9,
+          "memoryVsStock": 1.5690644307149162
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 1506.4,
+          "minMs": 1497.3,
+          "maxMs": 1545,
+          "speedupVsStock": 2.032527881040892,
+          "medianPssMiB": 649.1,
+          "minPssMiB": 646.4,
+          "maxPssMiB": 652.4,
+          "memoryVsStock": 2.191033739023263
+        },
+        {
+          "arm": "after",
+          "medianMs": 1263.5,
+          "minMs": 1239,
+          "maxMs": 1356.6,
+          "speedupVsStock": 2.423268698060942,
+          "medianPssMiB": 903.6,
+          "minPssMiB": 893,
+          "maxPssMiB": 917,
+          "memoryVsStock": 1.573926516157592
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 1543.1,
+          "minMs": 1503.4,
+          "maxMs": 1579,
+          "speedupVsStock": 1.9841876741624005,
+          "medianPssMiB": 654.7,
+          "minPssMiB": 641.7,
+          "maxPssMiB": 663.6,
+          "memoryVsStock": 2.172292653123568
+        },
+        {
+          "arm": "stock-shell",
+          "medianMs": 1973.1,
+          "minMs": 1941.1,
+          "maxMs": 1976.9,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1064.4,
+          "minPssMiB": 1024.7,
+          "maxPssMiB": 1081.1,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before-shell",
+          "medianMs": 1036.3,
+          "minMs": 1019.2,
+          "maxMs": 1058.5,
+          "speedupVsStock": 1.9039853324326932,
+          "medianPssMiB": 709.9,
+          "minPssMiB": 687.3,
+          "maxPssMiB": 721.3,
+          "memoryVsStock": 1.4993661079025216
+        },
+        {
+          "arm": "before-shared-shell",
+          "medianMs": 1064,
+          "minMs": 1046.1,
+          "maxMs": 1088.5,
+          "speedupVsStock": 1.8544172932330827,
+          "medianPssMiB": 621.9,
+          "minPssMiB": 609.6,
+          "maxPssMiB": 633,
+          "memoryVsStock": 1.7115291847563918
+        },
+        {
+          "arm": "after-shell",
+          "medianMs": 1073,
+          "minMs": 1061.9,
+          "maxMs": 1096.6,
+          "speedupVsStock": 1.8388630009319664,
+          "medianPssMiB": 621.7,
+          "minPssMiB": 609.1,
+          "maxPssMiB": 632.7,
+          "memoryVsStock": 1.7120797812449735
+        },
+        {
+          "arm": "after-shared-shell",
+          "medianMs": 1077.5,
+          "minMs": 1035,
+          "maxMs": 1121.8,
+          "speedupVsStock": 1.831183294663573,
+          "medianPssMiB": 626.2,
+          "minPssMiB": 622.1,
+          "maxPssMiB": 638.2,
+          "memoryVsStock": 1.6997764292558288
+        },
+        {
+          "arm": "before-again",
+          "medianMs": 1242.4,
+          "minMs": 1220.3,
+          "maxMs": 1327.8,
+          "speedupVsStock": 2.4644236960721186,
+          "medianPssMiB": 908.5,
+          "minPssMiB": 900.8,
+          "maxPssMiB": 922.1,
+          "memoryVsStock": 1.5654375343973583
+        }
+      ],
+      "changes": [
+        {
+          "arm": "before-again",
+          "baseline": "before",
+          "medianChange": -0.003209242618742003,
+          "slowerRounds": 2
+        },
+        {
+          "arm": "after",
+          "baseline": "before",
+          "medianChange": 0.0042960201021318145,
+          "slowerRounds": 3
+        },
+        {
+          "arm": "after-shared",
+          "baseline": "before-shared",
+          "medianChange": 0.009967637540453156,
+          "slowerRounds": 3
+        }
+      ],
+      "failures": [],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 1356.6
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "wallMs": 1327.8
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "wallMs": 1088.5
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 3145.6
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "wallMs": 1077.5
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 1543.1
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 1497.3
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "wallMs": 1966.7
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 1261.1
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "wallMs": 1058.5
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "wallMs": 1057.6
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "peakPssMiB": 630
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "peakPssMiB": 1444.9
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 638.2
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 614.5
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "peakPssMiB": 1081.1
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "peakPssMiB": 916.9
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "peakPssMiB": 912.7
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "peakPssMiB": 658.3
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "peakPssMiB": 652.4
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "peakPssMiB": 687.3
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "peakPssMiB": 917
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "wallMs": 1239.6
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "wallMs": 1032.3
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 3145.6
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "wallMs": 1106.8
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "wallMs": 1096.6
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "wallMs": 1073.7
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 1579
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 1280.5
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 1263.5
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 1506.3
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "wallMs": 1976.9
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 633
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "peakPssMiB": 905
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "peakPssMiB": 709.9
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "peakPssMiB": 1070.2
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "peakPssMiB": 1422.2
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "peakPssMiB": 906.9
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "peakPssMiB": 646.4
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "peakPssMiB": 895.8
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 626.2
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "peakPssMiB": 645
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "peakPssMiB": 617.1
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 1517.4
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "wallMs": 1066.9
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "wallMs": 1019.2
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "wallMs": 1046.1
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 1303.2
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 1510.9
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 3061.8
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "wallMs": 1941.1
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "wallMs": 1035
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 1246.4
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "wallMs": 1242.4
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "peakPssMiB": 900.8
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "peakPssMiB": 641.7
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "peakPssMiB": 904.4
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 621.9
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "peakPssMiB": 609.1
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "peakPssMiB": 1408.7
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "peakPssMiB": 896.5
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "peakPssMiB": 1063.9
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 622.1
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "peakPssMiB": 647
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "peakPssMiB": 721.3
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "wallMs": 1088.5
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 1239.2
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "wallMs": 1036.3
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "wallMs": 1973.1
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "wallMs": 1220.3
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 1545
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 1255.7
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "wallMs": 1073.1
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 3005.9
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 1560.4
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "wallMs": 1061.9
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "peakPssMiB": 908.5
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "peakPssMiB": 903.6
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 629.7
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "peakPssMiB": 621.7
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "peakPssMiB": 1064.4
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "peakPssMiB": 906.4
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "peakPssMiB": 650
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "peakPssMiB": 663.6
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "peakPssMiB": 696.2
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "peakPssMiB": 1428.8
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 623.3
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 1503.4
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 1233.7
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 1239
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "wallMs": 1073
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 3004.6
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "wallMs": 1037.6
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "wallMs": 1064
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "wallMs": 1121.8
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "wallMs": 1974.1
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 1506.4
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "wallMs": 1311.3
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "peakPssMiB": 711.2
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "peakPssMiB": 654.7
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 628.8
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "peakPssMiB": 1412.7
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "peakPssMiB": 649.1
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "peakPssMiB": 1024.7
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "peakPssMiB": 893
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "peakPssMiB": 632.7
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 609.6
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "peakPssMiB": 922.1
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "peakPssMiB": 915.7
+        }
+      ]
+    },
+    {
+      "id": "mermaid-json-fold",
+      "title": "Mermaid JSON-fold",
+      "commit": "8816152368322bfe6c617ceeafe4269b9c83e7ee",
+      "tests": [
+        "[chromium] e2e/dom/json-fold.spec.ts › diagram text cannot turn the toggle off",
+        "[chromium] e2e/dom/json-fold.spec.ts › interactions.foldToggle: false binds nothing",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a click on a summary row folds it and a second click unfolds it",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a folded fan-out item is a stub that a click unfolds",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): with json.collapseDepth, a click opens a depth-folded row",
+        "[chromium] e2e/dom/json-fold.spec.ts › run(): a click rewrites the text and draws into the element"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 2586.7,
+          "minMs": 2536.8,
+          "maxMs": 2737.9,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1714.4,
+          "minPssMiB": 1667,
+          "maxPssMiB": 1746.4,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 1873.7,
+          "minMs": 1713.7,
+          "maxMs": 1945.9,
+          "speedupVsStock": 1.380530501147462,
+          "medianPssMiB": 1210.6,
+          "minPssMiB": 1175.3,
+          "maxPssMiB": 1237.4,
+          "memoryVsStock": 1.416157277383116
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 1769.3,
+          "minMs": 1711,
+          "maxMs": 1974.1,
+          "speedupVsStock": 1.4619906177584354,
+          "medianPssMiB": 943.5,
+          "minPssMiB": 931.1,
+          "maxPssMiB": 985,
+          "memoryVsStock": 1.817064122946476
+        },
+        {
+          "arm": "after",
+          "medianMs": 1831.9,
+          "minMs": 1747.1,
+          "maxMs": 2032.8,
+          "speedupVsStock": 1.4120312244118127,
+          "medianPssMiB": 1229.1,
+          "minPssMiB": 1202.8,
+          "maxPssMiB": 1246.1,
+          "memoryVsStock": 1.3948417541290377
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 2003.7,
+          "minMs": 1822.5,
+          "maxMs": 2123.5,
+          "speedupVsStock": 1.2909617208164894,
+          "medianPssMiB": 985,
+          "minPssMiB": 929.4,
+          "maxPssMiB": 1008.7,
+          "memoryVsStock": 1.740507614213198
+        },
+        {
+          "arm": "stock-shell",
+          "medianMs": 2233.7,
+          "minMs": 2196.5,
+          "maxMs": 2294.2,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1248.6,
+          "minPssMiB": 1245.8,
+          "maxPssMiB": 1260.1,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before-shell",
+          "medianMs": 1480.9,
+          "minMs": 1290,
+          "maxMs": 1511.9,
+          "speedupVsStock": 1.5083395232628805,
+          "medianPssMiB": 925.5,
+          "minPssMiB": 914.8,
+          "maxPssMiB": 940.8,
+          "memoryVsStock": 1.3491085899513775
+        },
+        {
+          "arm": "before-shared-shell",
+          "medianMs": 1446.2,
+          "minMs": 1405.6,
+          "maxMs": 1525.9,
+          "speedupVsStock": 1.5445304937076474,
+          "medianPssMiB": 836.7,
+          "minPssMiB": 832.2,
+          "maxPssMiB": 838.9,
+          "memoryVsStock": 1.4922911437791322
+        },
+        {
+          "arm": "after-shell",
+          "medianMs": 1607.5,
+          "minMs": 1372.4,
+          "maxMs": 1637.7,
+          "speedupVsStock": 1.3895489891135302,
+          "medianPssMiB": 816.7,
+          "minPssMiB": 731.4,
+          "maxPssMiB": 837.8,
+          "memoryVsStock": 1.5288355577323374
+        },
+        {
+          "arm": "after-shared-shell",
+          "medianMs": 1593.3,
+          "minMs": 1559.6,
+          "maxMs": 1605.2,
+          "speedupVsStock": 1.4019330948346198,
+          "medianPssMiB": 804.9,
+          "minPssMiB": 731.2,
+          "maxPssMiB": 836.7,
+          "memoryVsStock": 1.551248602310846
+        },
+        {
+          "arm": "before-again",
+          "medianMs": 1775.1,
+          "minMs": 1668.8,
+          "maxMs": 1990.9,
+          "speedupVsStock": 1.4572136781026421,
+          "medianPssMiB": 1206.4,
+          "minPssMiB": 1162.5,
+          "maxPssMiB": 1224.8,
+          "memoryVsStock": 1.4210875331564987
+        }
+      ],
+      "changes": [
+        {
+          "arm": "before-again",
+          "baseline": "before",
+          "medianChange": -0.025957844460596013,
+          "slowerRounds": 2
+        },
+        {
+          "arm": "after",
+          "baseline": "before",
+          "medianChange": -0.02535090996424183,
+          "slowerRounds": 2
+        },
+        {
+          "arm": "after-shared",
+          "baseline": "before-shared",
+          "medianChange": 0.13522284725227185,
+          "slowerRounds": 4
+        }
+      ],
+      "failures": [],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 1747.1
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 2536.8
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "wallMs": 1607.5
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "wallMs": 1480.9
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "wallMs": 2233.7
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "wallMs": 1876.2
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 1848.8
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "wallMs": 1559.6
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "wallMs": 1405.6
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 1926.2
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 2098.8
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "peakPssMiB": 1729.9
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "peakPssMiB": 1208.3
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 836.7
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "peakPssMiB": 801.1
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "peakPssMiB": 1202.8
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "peakPssMiB": 1162.5
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "peakPssMiB": 987.3
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "peakPssMiB": 1247.7
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "peakPssMiB": 921.7
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "peakPssMiB": 943.5
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 838.9
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "wallMs": 2256.9
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 1974.1
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 1822.5
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 1713.7
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "wallMs": 1588.2
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "wallMs": 1346.9
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "wallMs": 1446.2
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 2638
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "wallMs": 1761.4
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 1831.9
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "wallMs": 1629.2
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "peakPssMiB": 985
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 833.6
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "peakPssMiB": 731.4
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "peakPssMiB": 1008.7
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "peakPssMiB": 1256.3
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "peakPssMiB": 1692.6
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "peakPssMiB": 1237.9
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "peakPssMiB": 939.9
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "peakPssMiB": 1206.4
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 834.5
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "peakPssMiB": 1210.6
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 1826.2
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 1711
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "wallMs": 1481.1
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "wallMs": 1387.4
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 1873.7
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "wallMs": 2196.5
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "wallMs": 1525.9
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 2123.5
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "wallMs": 1668.8
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 2586.7
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "wallMs": 1593.3
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "peakPssMiB": 816.7
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "peakPssMiB": 914.8
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "peakPssMiB": 1175.3
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "peakPssMiB": 1746.4
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "peakPssMiB": 1260.1
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 732.5
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "peakPssMiB": 973.2
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "peakPssMiB": 1223
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "peakPssMiB": 929.4
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 838.1
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "peakPssMiB": 1222.4
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 1891.2
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "wallMs": 1605.2
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 2032.8
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 1769.3
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "wallMs": 2294.2
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "wallMs": 1422.2
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "wallMs": 1990.9
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "wallMs": 1511.9
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 1850.6
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 2737.9
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "wallMs": 1637.7
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "peakPssMiB": 1667
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "peakPssMiB": 940.8
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "peakPssMiB": 932
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "peakPssMiB": 1245.8
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 804.9
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "peakPssMiB": 1189.5
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "peakPssMiB": 1237.4
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "peakPssMiB": 1229.1
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 836.7
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "peakPssMiB": 931.1
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "peakPssMiB": 830.8
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "wallMs": 1372.4
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 2003.7
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 1763.8
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 1867.6
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "wallMs": 1775.1
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "wallMs": 1597.2
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 1945.9
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 2577.9
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "wallMs": 2196.6
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "wallMs": 1452.6
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "wallMs": 1290
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "peakPssMiB": 1228
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "peakPssMiB": 837.8
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 731.2
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "peakPssMiB": 1248.6
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "peakPssMiB": 925.5
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "peakPssMiB": 1246.1
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "peakPssMiB": 939.6
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "peakPssMiB": 985
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 832.2
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "peakPssMiB": 1224.8
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "peakPssMiB": 1714.4
+        }
+      ]
+    },
+    {
+      "id": "mermaid-dom",
+      "title": "Mermaid full DOM",
+      "commit": "8816152368322bfe6c617ceeafe4269b9c83e7ee",
+      "tests": [
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() re-measures after a late web font loads",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() re-measures after a late web font loads (no loadingdone event)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › a failing diagram shows the error image and ready rejects",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › changing a --mermaid-* variable re-themes without re-render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › update() re-renders with new text and destroy() stops resize re-renders",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › with availableWidth a resize re-renders to fit the new width",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › without availableWidth a resize does not re-render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › carries on after a failure and rejects with the first MermaidError at the end",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › from npm, importing mermaid renders nothing on load until initialize({ startOnLoad: true }) (D913)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › on load, a broken diagram between two valid ones shows the error image and both valid ones render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › runs extension afterMount hooks after the SVG is in the element",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › suppressErrorRendering leaves the failing element alone while render() still rejects",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › suppressErrors resolves; a processed element is skipped on the next run",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › takes nodes, decodes entities and dedents the element text as v12",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › the v12 startOnLoad property stops contentLoaded() (#764, D643)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › v12 init(config, element, callback) renders that element only (#764, D643)",
+        "[chromium] e2e/dom/edge-label-centring.spec.ts › edge-label tags centre their label uniformly on both axes (default)",
+        "[chromium] e2e/dom/edge-label-centring.spec.ts › edge-label tags centre their label uniformly on both axes (redux-color)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a deterministic render draws SVG labels",
+        "[chromium] e2e/dom/html-labels.spec.ts › a label stays at the top of its foreignObject on a page whose text is larger than the label (mermaid-js/mermaid#9341)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a node is laid out around its HTML label",
+        "[chromium] e2e/dom/html-labels.spec.ts › a node's label and an edge's carry v12's classes (D699)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a state's label is widened to minNodeWidth too, and wrappingWidth still caps a widened label, as in v12 (D930)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a word wider than the wrap width stays whole and the label grows",
+        "[chromium] e2e/dom/html-labels.spec.ts › an image fills a node's label widened to minNodeWidth, and a narrower one is centred, as in v12 (mermaid-js/mermaid#9229)",
+        "[chromium] e2e/dom/html-labels.spec.ts › hostile labels run nothing once mounted",
+        "[chromium] e2e/dom/html-labels.spec.ts › htmlLabels: false draws SVG labels, as without the plugin",
+        "[chromium] e2e/dom/html-labels.spec.ts › journey title stays above the first section: baseline/text/labels",
+        "[chromium] e2e/dom/html-labels.spec.ts › journey title stays above the first section: nightly-check/title-styling",
+        "[chromium] e2e/dom/html-labels.spec.ts › keeps raster data: and external images, and refuses svg data: images (D854)",
+        "[chromium] e2e/dom/html-labels.spec.ts › labels with <img> wait for images to load and size image-only and mixed labels on first render (#1577)",
+        "[chromium] e2e/dom/html-labels.spec.ts › labels with no-store intrinsic <img>, explicit width, and broken <img> size without collapsing (#1577)",
+        "[chromium] e2e/dom/html-labels.spec.ts › linkSchemes decide which links a label keeps",
+        "[chromium] e2e/dom/html-labels.spec.ts › mountHtmlLabels(el) mounts a stored svg string",
+        "[chromium] e2e/dom/html-labels.spec.ts › preserves base bold and italic styles in requirement and state diagrams (#9369)",
+        "[chromium] e2e/dom/html-labels.spec.ts › render() returns an inert string, and bindFunctions(el) mounts it once",
+        "[chromium] e2e/dom/html-labels.spec.ts › ruby, bidi and sectioning elements are mounted, and the label is sized for them",
+        "[chromium] e2e/dom/html-labels.spec.ts › run() mounts each label as HTML of the size it was measured at",
+        "[chromium] e2e/dom/html-labels.spec.ts › stricter draws SVG labels and fetches nothing a label names",
+        "[chromium] e2e/dom/html-labels.spec.ts › text before and after a failed image fits its HTML label (#9223)",
+        "[chromium] e2e/dom/html-labels.spec.ts › text shaped like an allowed tag that draws nothing warns HTML_LABEL_EMPTIED (#8989)",
+        "[chromium] e2e/dom/html-labels.spec.ts › usecase labels under theme: redux-color wait for Recursive Variable and do not clip (#9379)",
+        "[chromium] e2e/dom/html-labels.spec.ts › what is mounted has been sanitized",
+        "[chromium] e2e/dom/interactions.spec.ts › HTML labels keep the whole sequence symbol clickable (D906)",
+        "[chromium] e2e/dom/interactions.spec.ts › a menu on nested participant groups: either symbol toggles it, under the top one",
+        "[chromium] e2e/dom/interactions.spec.ts › clicking an HTML label triggers the Gantt task callback",
+        "[chromium] e2e/dom/interactions.spec.ts › details reads the menu from a JSON element on the page",
+        "[chromium] e2e/dom/interactions.spec.ts › mount().update with only the menus changed rebinds them",
+        "[chromium] e2e/dom/interactions.spec.ts › pie highlightSlice hover scales and brightens a hovered slice and restores on leave (D811)",
+        "[chromium] e2e/dom/interactions.spec.ts › sequence.forceMenus shows the menu under the top symbol and keeps it there",
+        "[chromium] e2e/dom/interactions.spec.ts › the real sequence diagram: menus bind on its participant symbols (#145)",
+        "[chromium] e2e/dom/interactions.spec.ts › the real sequence diagram: menus do not bind outside securityLevel loose (D849)",
+        "[chromium] e2e/dom/interactions.spec.ts › two diagrams in one element keep their own menus for the same participant",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin but not securityLevel loose, nothing is bound and the warning is returned",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin, a v12 render() + bindFunctions(el) call site binds once",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin, run() binds callbacks that fire on click",
+        "[chromium] e2e/dom/interactions.spec.ts › without the plugin, nothing is bound and the warning is returned",
+        "[chromium] e2e/dom/json-fold.spec.ts › diagram text cannot turn the toggle off",
+        "[chromium] e2e/dom/json-fold.spec.ts › interactions.foldToggle: false binds nothing",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a click on a summary row folds it and a second click unfolds it",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a folded fan-out item is a stub that a click unfolds",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): with json.collapseDepth, a click opens a depth-folded row",
+        "[chromium] e2e/dom/json-fold.spec.ts › run(): a click rewrites the text and draws into the element"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 13360.9,
+          "minMs": 12641.4,
+          "maxMs": 13493.3,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1977,
+          "minPssMiB": 1964.3,
+          "maxPssMiB": 1997.3,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 9716.2,
+          "minMs": 9419.4,
+          "maxMs": 10132.3,
+          "speedupVsStock": 1.375115786006875,
+          "medianPssMiB": 2253.7,
+          "minPssMiB": 2193.9,
+          "maxPssMiB": 2273,
+          "memoryVsStock": 0.8772241203354485
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 10003.6,
+          "minMs": 9956.2,
+          "maxMs": 10352.3,
+          "speedupVsStock": 1.3356091806949497,
+          "medianPssMiB": 1983,
+          "minPssMiB": 1925.3,
+          "maxPssMiB": 2029.6,
+          "memoryVsStock": 0.9969742813918305
+        },
+        {
+          "arm": "after",
+          "medianMs": 10645.3,
+          "minMs": 10480,
+          "maxMs": 11161.6,
+          "speedupVsStock": 1.2550984941711365,
+          "medianPssMiB": 1393.3,
+          "minPssMiB": 1332.5,
+          "maxPssMiB": 1452.1,
+          "memoryVsStock": 1.4189334673078304
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 11144.4,
+          "minMs": 11072.4,
+          "maxMs": 11899.6,
+          "speedupVsStock": 1.1988891281719967,
+          "medianPssMiB": 1068.4,
+          "minPssMiB": 1039.1,
+          "maxPssMiB": 1115.9,
+          "memoryVsStock": 1.850430550355672
+        },
+        {
+          "arm": "stock-shell",
+          "medianMs": 11111.8,
+          "minMs": 10796.2,
+          "maxMs": 12015.8,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1567.4,
+          "minPssMiB": 1553.4,
+          "maxPssMiB": 1580.9,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before-shell",
+          "medianMs": 9251.2,
+          "minMs": 8922.8,
+          "maxMs": 9792.9,
+          "speedupVsStock": 1.2011198547215494,
+          "medianPssMiB": 2480.7,
+          "minPssMiB": 2343,
+          "maxPssMiB": 2487,
+          "memoryVsStock": 0.6318377877212078
+        },
+        {
+          "arm": "before-shared-shell",
+          "medianMs": 9385,
+          "minMs": 9143.3,
+          "maxMs": 10138.9,
+          "speedupVsStock": 1.1839957378795951,
+          "medianPssMiB": 2385,
+          "minPssMiB": 2366.7,
+          "maxPssMiB": 2392.4,
+          "memoryVsStock": 0.6571907756813418
+        },
+        {
+          "arm": "after-shell",
+          "medianMs": 10107.2,
+          "minMs": 9887.3,
+          "maxMs": 11269.6,
+          "speedupVsStock": 1.0993944910558808,
+          "medianPssMiB": 1023.2,
+          "minPssMiB": 1009.6,
+          "maxPssMiB": 1026.6,
+          "memoryVsStock": 1.5318608287724784
+        },
+        {
+          "arm": "after-shared-shell",
+          "medianMs": 10283.1,
+          "minMs": 9971.2,
+          "maxMs": 11002.4,
+          "speedupVsStock": 1.0805885384757514,
+          "medianPssMiB": 1024.8,
+          "minPssMiB": 1021.1,
+          "maxPssMiB": 1031,
+          "memoryVsStock": 1.5294691647150664
+        },
+        {
+          "arm": "before-again",
+          "medianMs": 9900.8,
+          "minMs": 9670.1,
+          "maxMs": 10377.9,
+          "speedupVsStock": 1.3494768099547512,
+          "medianPssMiB": 2250.3,
+          "minPssMiB": 2223.3,
+          "maxPssMiB": 2309.7,
+          "memoryVsStock": 0.8785495267297693
+        }
+      ],
+      "changes": [
+        {
+          "arm": "before-again",
+          "baseline": "before",
+          "medianChange": 0.02502303527243721,
+          "slowerRounds": 4
+        },
+        {
+          "arm": "after",
+          "baseline": "before",
+          "medianChange": 0.09562380354459554,
+          "slowerRounds": 5
+        },
+        {
+          "arm": "after-shared",
+          "baseline": "before-shared",
+          "medianChange": 0.1140389459794473,
+          "slowerRounds": 5
+        }
+      ],
+      "failures": [],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 10536.1
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "wallMs": 9928.4
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "wallMs": 8922.8
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "wallMs": 9900.8
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "wallMs": 11059.8
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 12667.1
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "wallMs": 10095.4
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 9956.2
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 9659.1
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "wallMs": 9143.3
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 11671.8
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "peakPssMiB": 2487
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 2373.5
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "peakPssMiB": 1332.5
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "peakPssMiB": 1068.4
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "peakPssMiB": 1026.6
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "peakPssMiB": 1925.3
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "peakPssMiB": 2193.9
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1021.1
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "peakPssMiB": 1977
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "peakPssMiB": 1580.9
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "peakPssMiB": 2309.7
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 10480
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "wallMs": 10796.2
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "wallMs": 9971.2
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 10090.8
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 11141.4
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 9419.4
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "wallMs": 9344.5
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "wallMs": 9670.1
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 12641.4
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "wallMs": 9119
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "wallMs": 9887.3
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1028.2
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "peakPssMiB": 1393.3
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "peakPssMiB": 1109.1
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "peakPssMiB": 2253.7
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "peakPssMiB": 2223.3
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "peakPssMiB": 1997
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "peakPssMiB": 1992.5
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "peakPssMiB": 1023.2
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 2392.4
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "peakPssMiB": 1567.4
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "peakPssMiB": 2480.7
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "wallMs": 11269.6
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "wallMs": 9760.3
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "wallMs": 9792.9
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 9999.5
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 9716.2
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 10645.3
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 11072.4
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "wallMs": 11111.8
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "wallMs": 9385
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 13404.5
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "wallMs": 11002.4
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "peakPssMiB": 1017.8
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1031
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "peakPssMiB": 1578.9
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "peakPssMiB": 2229.7
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "peakPssMiB": 2299.9
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 2385
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "peakPssMiB": 1997.3
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "peakPssMiB": 1356.1
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "peakPssMiB": 1115.9
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "peakPssMiB": 1931
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "peakPssMiB": 2485.3
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "wallMs": 12015.8
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 9966.8
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "wallMs": 10107.2
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 10779.2
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 10003.6
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 11144.4
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "wallMs": 9251.2
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "wallMs": 10283.1
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "wallMs": 10377.9
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 13493.3
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "wallMs": 9464.5
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "peakPssMiB": 1039.1
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "peakPssMiB": 2029.6
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "peakPssMiB": 1559.9
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "peakPssMiB": 1976.7
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "peakPssMiB": 2229
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 2386.2
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "peakPssMiB": 1452.1
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "peakPssMiB": 2254.1
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1023.7
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "peakPssMiB": 1023.6
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "peakPssMiB": 2478.3
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "wallMs": 10352.2
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 11899.6
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 11161.6
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 10352.3
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "wallMs": 9901.8
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 10132.3
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "wallMs": 10138.9
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "wallMs": 10713.5
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 13360.9
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "wallMs": 9477.1
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "wallMs": 11559.6
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "peakPssMiB": 1414.5
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "peakPssMiB": 1061.9
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "peakPssMiB": 2250.3
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "peakPssMiB": 2273
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "peakPssMiB": 1983
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "peakPssMiB": 1553.4
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1024.8
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "peakPssMiB": 1964.3
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "peakPssMiB": 2343
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 2366.7
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "peakPssMiB": 1009.6
+        }
+      ]
+    },
+    {
+      "id": "astro-alpine",
+      "title": "Astro Alpine",
+      "commit": "28d9f3450e121d9a8656df593c9e5519c06ce93e",
+      "tests": [
+        "[Chrome Stable] test/basics.test.ts › Basics › Alpine is working",
+        "[Chrome Stable] test/directive.test.ts › Directive › Alpine is working",
+        "[Chrome Stable] test/plugin-script-import.test.ts › Plugin Script Import › Extending Alpine using a script import should work"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 3787.3,
+          "minMs": 3400.5,
+          "maxMs": 4331.8,
+          "speedupVsStock": 1,
+          "medianPssMiB": 2027.1,
+          "minPssMiB": 1984.1,
+          "maxPssMiB": 2061.1,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 2955.2,
+          "minMs": 2883.7,
+          "maxMs": 3253.1,
+          "speedupVsStock": 1.2815714672441798,
+          "medianPssMiB": 1616,
+          "minPssMiB": 1589.9,
+          "maxPssMiB": 1647.5,
+          "memoryVsStock": 1.2543935643564357
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 2880.3,
+          "minMs": 2848.7,
+          "maxMs": 2994.2,
+          "speedupVsStock": 1.3148977537062112,
+          "medianPssMiB": 1413.9,
+          "minPssMiB": 1381.8,
+          "maxPssMiB": 1443.5,
+          "memoryVsStock": 1.433694037767876
+        },
+        {
+          "arm": "after",
+          "medianMs": 2964.7,
+          "minMs": 2877.1,
+          "maxMs": 3242.2,
+          "speedupVsStock": 1.2774648362397545,
+          "medianPssMiB": 1605.8,
+          "minPssMiB": 1566.5,
+          "maxPssMiB": 1621.8,
+          "memoryVsStock": 1.2623614397807945
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 2855.5,
+          "minMs": 2772.1,
+          "maxMs": 3156.3,
+          "speedupVsStock": 1.3263176326387673,
+          "medianPssMiB": 1384,
+          "minPssMiB": 1373.7,
+          "maxPssMiB": 1460,
+          "memoryVsStock": 1.4646676300578034
+        },
+        {
+          "arm": "stock-shell",
+          "medianMs": 3552,
+          "minMs": 3361.5,
+          "maxMs": 3931.5,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1758.3,
+          "minPssMiB": 1756.2,
+          "maxPssMiB": 1783.8,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before-shell",
+          "medianMs": 2897.2,
+          "minMs": 2641.8,
+          "maxMs": 4276,
+          "speedupVsStock": 1.2260113212757147,
+          "medianPssMiB": 1405.3,
+          "minPssMiB": 1388.5,
+          "maxPssMiB": 1459.5,
+          "memoryVsStock": 1.2511919163168006
+        },
+        {
+          "arm": "before-shared-shell",
+          "medianMs": 2954.9,
+          "minMs": 2678.9,
+          "maxMs": 3079.5,
+          "speedupVsStock": 1.202071136079055,
+          "medianPssMiB": 1367.4,
+          "minPssMiB": 1338.6,
+          "maxPssMiB": 1384.1,
+          "memoryVsStock": 1.2858709960508994
+        },
+        {
+          "arm": "after-shell",
+          "medianMs": 2808.1,
+          "minMs": 2761.5,
+          "maxMs": 3291.3,
+          "speedupVsStock": 1.2649122182258468,
+          "medianPssMiB": 1433.4,
+          "minPssMiB": 1374.1,
+          "maxPssMiB": 1447.9,
+          "memoryVsStock": 1.226663876098786
+        },
+        {
+          "arm": "after-shared-shell",
+          "medianMs": 2911,
+          "minMs": 2673.5,
+          "maxMs": 2962,
+          "speedupVsStock": 1.2201992442459635,
+          "medianPssMiB": 1398.5,
+          "minPssMiB": 1350.3,
+          "maxPssMiB": 1411,
+          "memoryVsStock": 1.2572756524848052
+        },
+        {
+          "arm": "before-again",
+          "medianMs": 2867.6,
+          "minMs": 2735,
+          "maxMs": 3017.3,
+          "speedupVsStock": 1.3207211605523783,
+          "medianPssMiB": 1578.9,
+          "minPssMiB": 1557,
+          "maxPssMiB": 1637.6,
+          "memoryVsStock": 1.2838685160554815
+        }
+      ],
+      "changes": [
+        {
+          "arm": "before-again",
+          "baseline": "before",
+          "medianChange": -0.03421088251218185,
+          "slowerRounds": 1
+        },
+        {
+          "arm": "after",
+          "baseline": "before",
+          "medianChange": 0.003214672441797406,
+          "slowerRounds": 3
+        },
+        {
+          "arm": "after-shared",
+          "baseline": "before-shared",
+          "medianChange": 0.001473012310174271,
+          "slowerRounds": 3
+        }
+      ],
+      "failures": [],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "wallMs": 2678.9
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "wallMs": 2650.7
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "wallMs": 2796.1
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 3411.1
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 2955.3
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 2851.3
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 2945.3
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "wallMs": 3361.5
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "wallMs": 2867.6
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 2855.5
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "wallMs": 2673.5
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "peakPssMiB": 1419.7
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 1373.7
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "peakPssMiB": 1397.5
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "peakPssMiB": 1575.8
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "peakPssMiB": 2019.7
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "peakPssMiB": 1443.5
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "peakPssMiB": 1589.9
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "peakPssMiB": 1447.9
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1350.3
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "peakPssMiB": 1609.5
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "peakPssMiB": 1771.7
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 2877.1
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "wallMs": 2735
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "wallMs": 2641.8
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "wallMs": 2761.5
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 3400.5
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 2772.1
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 2926
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "wallMs": 3552
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "wallMs": 3079.5
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 2883.7
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "wallMs": 2911
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 1367.4
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1398.5
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "peakPssMiB": 1388.5
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "peakPssMiB": 1376.4
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "peakPssMiB": 1401.1
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "peakPssMiB": 1602
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "peakPssMiB": 1592.9
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "peakPssMiB": 1440.5
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "peakPssMiB": 1578.9
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "peakPssMiB": 2027.1
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "peakPssMiB": 1758.3
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 3787.3
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 2880.3
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "wallMs": 2939.2
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "wallMs": 2897.2
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 2940.6
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "wallMs": 2859.4
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "wallMs": 2854.1
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "wallMs": 3638.1
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "wallMs": 2866.5
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 2955.2
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 2964.7
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "peakPssMiB": 1566.5
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "peakPssMiB": 1381.8
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "peakPssMiB": 1405.3
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "peakPssMiB": 2061.1
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "peakPssMiB": 1616
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "peakPssMiB": 1402
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "peakPssMiB": 1757.7
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "peakPssMiB": 1384
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 1338.6
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "peakPssMiB": 1557
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1379.6
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "wallMs": 3017.3
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 2848.7
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "wallMs": 2982
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 4121.5
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 2962.4
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 3147.2
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "wallMs": 2808.1
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "wallMs": 3439.8
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 2837.1
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "wallMs": 3044.8
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "wallMs": 2828
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 1356.3
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1411
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "peakPssMiB": 1433.4
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "peakPssMiB": 1373.7
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "peakPssMiB": 1624.4
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "peakPssMiB": 1605.8
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "peakPssMiB": 1416.7
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "peakPssMiB": 1756.2
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "peakPssMiB": 1420.5
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "peakPssMiB": 1587.4
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "peakPssMiB": 1984.1
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "wallMs": 4276
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "wallMs": 3291.3
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "wallMs": 3931.5
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 3242.2
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "wallMs": 2962
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 3253.1
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 2994.2
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "wallMs": 3009.8
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 3156.3
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "wallMs": 2954.9
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 4331.8
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "peakPssMiB": 1374.1
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "peakPssMiB": 1637.6
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 1398.6
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 1384.1
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "peakPssMiB": 2045.5
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "peakPssMiB": 1413.9
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "peakPssMiB": 1647.5
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "peakPssMiB": 1621.8
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "peakPssMiB": 1459.5
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "peakPssMiB": 1460
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "peakPssMiB": 1783.8
+        }
+      ]
+    },
+    {
+      "id": "sveltekit-hash",
+      "title": "SvelteKit hash routing",
+      "commit": "dd672cba7f8cba5b2ae944a06e827ec5ecc180e4",
+      "tests": [
+        "[chromium-build] test/test.js › hash based navigation › does not look up an empty anchor id on navigation",
+        "[chromium-build] test/test.js › hash based navigation › does not look up an empty anchor id when resetting focus to a real anchor",
+        "[chromium-build] test/test.js › hash based navigation › does not report an error when redirecting to another origin",
+        "[chromium-build] test/test.js › hash based navigation › navigates to correct page on load",
+        "[chromium-build] test/test.js › hash based navigation › navigation history works",
+        "[chromium-build] test/test.js › hash based navigation › navigation works",
+        "[chromium-build] test/test.js › hash based navigation › navigation works with URL encoded characters",
+        "[chromium-build] test/test.js › hash based navigation › relative anchor works",
+        "[chromium-build] test/test.js › hash based navigation › reroute works",
+        "[chromium-build] test/test.js › hash based navigation › resolve works",
+        "[chromium-build] test/test.js › hash based navigation › route id and params are correct",
+        "[chromium-build] test/test.js › hash based navigation › sequential focus navigation point is set correctly",
+        "[chromium-build] test/test.js › hash based navigation › server rendering is disabled"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 4636.1,
+          "minMs": 4556.6,
+          "maxMs": 5938.6,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1670.8,
+          "minPssMiB": 1626.5,
+          "maxPssMiB": 1679,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 3396.3,
+          "minMs": 3319,
+          "maxMs": 3495.8,
+          "speedupVsStock": 1.3650443129287755,
+          "medianPssMiB": 1084,
+          "minPssMiB": 1070,
+          "maxPssMiB": 1100.2,
+          "memoryVsStock": 1.5413284132841327
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 3586.9,
+          "minMs": 3474.3,
+          "maxMs": 3955.9,
+          "speedupVsStock": 1.2925088516546321,
+          "medianPssMiB": 860.5,
+          "minPssMiB": 840.5,
+          "maxPssMiB": 867.4,
+          "memoryVsStock": 1.9416618245206274
+        },
+        {
+          "arm": "after",
+          "medianMs": 3436.4,
+          "minMs": 3238.9,
+          "maxMs": 3538.5,
+          "speedupVsStock": 1.349115353276685,
+          "medianPssMiB": 1091.8,
+          "minPssMiB": 1089.7,
+          "maxPssMiB": 1097.6,
+          "memoryVsStock": 1.530316907858582
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 3691.1,
+          "minMs": 3537.9,
+          "maxMs": 4914.7,
+          "speedupVsStock": 1.2560212402806752,
+          "medianPssMiB": 860.4,
+          "minPssMiB": 845.9,
+          "maxPssMiB": 864.8,
+          "memoryVsStock": 1.9418874941887494
+        },
+        {
+          "arm": "stock-shell",
+          "medianMs": 4056,
+          "minMs": 3985.9,
+          "maxMs": 5112.1,
+          "speedupVsStock": 1,
+          "medianPssMiB": 1302,
+          "minPssMiB": 1290.1,
+          "maxPssMiB": 1312.6,
+          "memoryVsStock": 1
+        },
+        {
+          "arm": "before-shell",
+          "medianMs": 3103.6,
+          "minMs": 2958.9,
+          "maxMs": 3201,
+          "speedupVsStock": 1.3068694419383942,
+          "medianPssMiB": 875.1,
+          "minPssMiB": 856.6,
+          "maxPssMiB": 887.7,
+          "memoryVsStock": 1.487829962290024
+        },
+        {
+          "arm": "before-shared-shell",
+          "medianMs": 3133.2,
+          "minMs": 3057.3,
+          "maxMs": 3803.7,
+          "speedupVsStock": 1.2945231711987746,
+          "medianPssMiB": 850.5,
+          "minPssMiB": 824.7,
+          "maxPssMiB": 863.1,
+          "memoryVsStock": 1.5308641975308641
+        },
+        {
+          "arm": "after-shell",
+          "medianMs": 3154.2,
+          "minMs": 3055.2,
+          "maxMs": 3344.5,
+          "speedupVsStock": 1.2859045082746814,
+          "medianPssMiB": 834.5,
+          "minPssMiB": 822.9,
+          "maxPssMiB": 868.3,
+          "memoryVsStock": 1.5602156980227682
+        },
+        {
+          "arm": "after-shared-shell",
+          "medianMs": 3053.1,
+          "minMs": 3020,
+          "maxMs": 3427.9,
+          "speedupVsStock": 1.3284858013166945,
+          "medianPssMiB": 855.1,
+          "minPssMiB": 838.9,
+          "maxPssMiB": 864.4,
+          "memoryVsStock": 1.5226289322886213
+        },
+        {
+          "arm": "before-again",
+          "medianMs": 3388.5,
+          "minMs": 3164.6,
+          "maxMs": 3451.7,
+          "speedupVsStock": 1.3681865132064337,
+          "medianPssMiB": 1091.7,
+          "minPssMiB": 1077.7,
+          "maxPssMiB": 1097.5,
+          "memoryVsStock": 1.5304570852798387
+        }
+      ],
+      "changes": [
+        {
+          "arm": "before-again",
+          "baseline": "before",
+          "medianChange": -0.017987345586019776,
+          "slowerRounds": 1
+        },
+        {
+          "arm": "after",
+          "baseline": "before",
+          "medianChange": 0.002231248927283991,
+          "slowerRounds": 3
+        },
+        {
+          "arm": "after-shared",
+          "baseline": "before-shared",
+          "medianChange": 0.0183058457818841,
+          "slowerRounds": 4
+        }
+      ],
+      "failures": [],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "wallMs": 5112.1
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 3538.5
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "wallMs": 3396
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 4636.1
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 3319
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "wallMs": 3259.3
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "wallMs": 3053.1
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "wallMs": 3078.9
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "wallMs": 3076.3
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 3629.6
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 3586.9
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "peakPssMiB": 1073.5
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "peakPssMiB": 864
+        },
+        {
+          "round": 1,
+          "arm": "before-shell",
+          "peakPssMiB": 874.7
+        },
+        {
+          "round": 1,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 824.7
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "peakPssMiB": 1091.8
+        },
+        {
+          "round": 1,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 855.1
+        },
+        {
+          "round": 1,
+          "arm": "stock",
+          "peakPssMiB": 1627.2
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "peakPssMiB": 863.2
+        },
+        {
+          "round": 1,
+          "arm": "stock-shell",
+          "peakPssMiB": 1294.4
+        },
+        {
+          "round": 1,
+          "arm": "after-shell",
+          "peakPssMiB": 834.5
+        },
+        {
+          "round": 1,
+          "arm": "before-again",
+          "peakPssMiB": 1091.7
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "wallMs": 3201
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "wallMs": 3344.5
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 5902.9
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "wallMs": 5036
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "wallMs": 3308.7
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 3943.2
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 3926.5
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 3416.8
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "wallMs": 3069.2
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "wallMs": 3388.5
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 3359.6
+        },
+        {
+          "round": 2,
+          "arm": "before-again",
+          "peakPssMiB": 1077.7
+        },
+        {
+          "round": 2,
+          "arm": "after-shell",
+          "peakPssMiB": 868.3
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "peakPssMiB": 1671.4
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "peakPssMiB": 849.6
+        },
+        {
+          "round": 2,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 859
+        },
+        {
+          "round": 2,
+          "arm": "stock-shell",
+          "peakPssMiB": 1304.2
+        },
+        {
+          "round": 2,
+          "arm": "before-shell",
+          "peakPssMiB": 876.4
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "peakPssMiB": 1070
+        },
+        {
+          "round": 2,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 840.8
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "peakPssMiB": 860.5
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "peakPssMiB": 1089.7
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 4914.7
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 5938.6
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "wallMs": 3803.7
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "wallMs": 3427.9
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 3955.9
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 3495.8
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 3503.6
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "wallMs": 3420.1
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "wallMs": 3313.3
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "wallMs": 3103.6
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "wallMs": 3986.1
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "peakPssMiB": 1679
+        },
+        {
+          "round": 3,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 864.4
+        },
+        {
+          "round": 3,
+          "arm": "stock-shell",
+          "peakPssMiB": 1302
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "peakPssMiB": 860.4
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "peakPssMiB": 840.5
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "peakPssMiB": 1090.5
+        },
+        {
+          "round": 3,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 863.1
+        },
+        {
+          "round": 3,
+          "arm": "before-again",
+          "peakPssMiB": 1081.6
+        },
+        {
+          "round": 3,
+          "arm": "after-shell",
+          "peakPssMiB": 864
+        },
+        {
+          "round": 3,
+          "arm": "before-shell",
+          "peakPssMiB": 856.6
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "peakPssMiB": 1099.1
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 3544.8
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "wallMs": 3154.2
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 3691.1
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "wallMs": 3033.1
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "wallMs": 3451.7
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "wallMs": 3141.8
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "wallMs": 3985.9
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "wallMs": 3133.2
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 3396.3
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 3436.4
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 4556.6
+        },
+        {
+          "round": 4,
+          "arm": "after-shell",
+          "peakPssMiB": 822.9
+        },
+        {
+          "round": 4,
+          "arm": "before-shell",
+          "peakPssMiB": 887.7
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "peakPssMiB": 856.7
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "peakPssMiB": 1097.6
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "peakPssMiB": 1100.2
+        },
+        {
+          "round": 4,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 850.6
+        },
+        {
+          "round": 4,
+          "arm": "stock-shell",
+          "peakPssMiB": 1312.6
+        },
+        {
+          "round": 4,
+          "arm": "before-again",
+          "peakPssMiB": 1095.2
+        },
+        {
+          "round": 4,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 850.5
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "peakPssMiB": 1626.5
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "peakPssMiB": 864.8
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "wallMs": 3164.6
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 3319.3
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 3474.3
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 3537.9
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 3238.9
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 4572.1
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "wallMs": 2958.9
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "wallMs": 3020
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "wallMs": 4056
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "wallMs": 3055.2
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "wallMs": 3057.3
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "peakPssMiB": 867.4
+        },
+        {
+          "round": 5,
+          "arm": "before-again",
+          "peakPssMiB": 1097.5
+        },
+        {
+          "round": 5,
+          "arm": "after-shell",
+          "peakPssMiB": 831.8
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "peakPssMiB": 1670.8
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "peakPssMiB": 845.9
+        },
+        {
+          "round": 5,
+          "arm": "before-shared-shell",
+          "peakPssMiB": 860.6
+        },
+        {
+          "round": 5,
+          "arm": "stock-shell",
+          "peakPssMiB": 1290.1
+        },
+        {
+          "round": 5,
+          "arm": "after-shared-shell",
+          "peakPssMiB": 838.9
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "peakPssMiB": 1097.3
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "peakPssMiB": 1084
+        },
+        {
+          "round": 5,
+          "arm": "before-shell",
+          "peakPssMiB": 875.1
+        }
+      ]
+    }
+  ]
+}
