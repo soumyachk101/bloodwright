@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import nodeModule from 'node:module';
 import { dirname, extname, isAbsolute, join, resolve as resolvePath, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -239,12 +240,24 @@ export async function configureLoader(settings) {
   if (port) await callThread({ settings });
 }
 
-/** The `files` that import one of `changed`, directly or not, or are among them. */
-export async function filesAffectedBy(changed, files) {
+async function collectImports() {
   if (port) for (const [child, parents] of await callThread({ edges: true })) {
     importedBy.set(child, new Set([...importedBy.get(child) ?? [], ...parents]));
   }
+}
+
+/** The `files` that import one of `changed`, directly or not, or are among them. */
+export async function filesAffectedBy(changed, files) {
+  await collectImports();
   const affected = new Set(changed);
   for (const file of affected) for (const parent of importedBy.get(file) ?? []) affected.add(parent);
   return new Set(files.filter(file => affected.has(file)));
+}
+
+/** The `files` with a source that matches `pattern`, their own or that of a project file they import. */
+export async function filesMatching(pattern, files) {
+  await collectImports();
+  const sources = [...new Set([...files, ...importedBy.keys()])].filter(path => scripts.has(extname(path)) && isProjectFile(path));
+  const matches = await Promise.all(sources.map(async path => pattern.test(await readFile(path, 'utf8'))));
+  return filesAffectedBy(sources.filter((_, index) => matches[index]), files);
 }

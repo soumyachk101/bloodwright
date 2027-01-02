@@ -1,6 +1,6 @@
 # Making the one-line swap fast by default
 
-Research notes with measurements. Nothing here is shipped; it ranks what to build.
+Research notes with measurements. It ranks what to build, and says where a proposal has shipped since.
 
 ## The finding
 
@@ -114,6 +114,8 @@ Workers get contexts in one browser instead of a browser each. Contexts are the 
 - **Where it is not:** separate scripts. Sharing there needs a background process that outlives the script, which changes what `browser.close()` means. Keep that explicit.
 - **Risk:** medium. A browser crash fails every worker's current test; `browser.contexts()` must show only the caller's contexts; heavy pages were not measured.
 
+- **Status: shipped for `chrome-headless-shell`,** with at most four workers per browser. Full Chrome is left out: its UI thread spends 5 to 10 ms on each navigation, against 2 to 4 ms in the shell, so a suite of 800 short tests took 27.0 s with four workers on one Chrome and 19.0 s on four. Contexts also share the clipboard, so specs that use it get their own browser.
+
 ### 5. Python on the engine
 
 The Python binding needs an engine. The native Blood driver exposes about ten page methods, so it cannot back `sync_playwright()`. The practical route is a thin Python client that speaks to the JS engine over a pipe, which reuses the 1,005 implemented APIs. Expected cost per process is Python plus a 40 MiB engine process instead of Python plus a 110 MiB driver, and launch near the engine's 130 ms instead of 400 ms. This was not prototyped, so the numbers are estimates.
@@ -132,6 +134,8 @@ Calling `module.enableCompileCache()` first in each entry point cut import time 
 ### 7. Release page memory on reuse
 
 Earlier real-suite work found that collecting garbage when a page is reused, with the shell and one browser, reached up to 1.99x less peak memory than Playwright on full Chrome, and that Bloodwright loses memory on the Mermaid suites without it. Not re-measured here.
+
+**Status: shipped** as retiring the page, past a 32 MiB heap or after 50 tests, instead of collecting garbage. See [the measurements](../benchmarks/README.md#shared-browser-and-page-retirement).
 
 ### Not worth building for the swap
 

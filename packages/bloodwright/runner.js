@@ -4,13 +4,13 @@ import { EventEmitter, once } from 'node:events';
 import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import nodeModule from 'node:module';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { setImmediate as settled } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { launchDirect } from './direct.js';
 import { shareBrowser, sharedBrowserClient } from './shared-browser.js';
-import { browserPath, operationTimeout, timeoutSignal } from './launcher.js';
+import { browserPath, discoverBrowser, operationTimeout, timeoutSignal } from './launcher.js';
 import { disposable, exposeSource, installBinding } from './runner-bindings.js';
 import { devices } from './runner-devices.js';
 import { cookieFilter, filterCookies, fromProtocolCookie, toProtocolCookie } from './runner-cookies.js';
@@ -42,7 +42,7 @@ import { canIgnoreUse, checkChoices, checkContextOptions, checkFileLaunchOptions
 import { watchTargets } from './runner-targets.js';
 import { applyLoaderSettings, assertions, decodeConfig, encodeConfig, loadConfig, resolveConfig, startWebServers, workerConfig } from './runner-config.js';
 import { changedFiles } from './runner-git-info.js';
-import { configureLoader, filesAffectedBy, provideTestPackage } from './runner-loader.js';
+import { configureLoader, filesAffectedBy, filesMatching, provideTestPackage } from './runner-loader.js';
 import * as testPackage from './runner.js';
 import { Dispatcher } from './runner-dispatcher.js';
 import { createFileFinder, filterBrowserProjects, filterProjects, loadTestList, locationFilters, projectClosure, projectPhases, setupsOf } from './runner-projects.js';
@@ -1313,6 +1313,11 @@ async function openConnection(endpoint, options, silent) {
   return client;
 }
 
+// A page that the next test takes over keeps its process, and with it most of the memory that earlier tests used. Past
+// these limits the next test gets a new page, which costs about 40 ms.
+const maxPageUses = 50;
+const maxPageHeap = 32 * 2 ** 20;
+
 /** How the runner opens a context it can recycle in a browser on its own connection. */
 const contextOpeners = new WeakMap();
 
@@ -1390,7 +1395,8 @@ async function attachedBrowser(client, { launched, ownContext }) {
   return browser;
 }
 
-function execute(jobs, options, slot, shutdown, report, shared = false) {
+/** `shared` is set when the worker uses the run's browser, and names the files whose tests need one of their own. */
+function execute(jobs, options, slot, shutdown, report, shared) {
   const controller = new AbortController();
   const browsers = new Set();
   return attachments.run({ controller, browsers, timeout: options.timeout },
@@ -1408,11 +1414,11 @@ async function executeWorker(jobs, options, slot, shutdown, report, shared) {
   let recycled = null;
   const targets = [];
   /** The browser that these options launch or connect to. Tests with equal options share one. */
-  function targetFor({ headless, channel, launchOptions = {}, connectOptions }) {
-    const known = targets.find(target => target.headless === headless && target.channel === channel
+  function targetFor({ headless, channel, launchOptions = {}, connectOptions }, isPrivate = false) {
+    const known = targets.find(target => target.isPrivate === isPrivate && target.headless === headless && target.channel === channel
       && isDeepStrictEqual(target.launchOptions, launchOptions) && isDeepStrictEqual(target.connectOptions, connectOptions));
     if (known) return known;
-    const target = { headless, channel, launchOptions, connectOptions };
+    const target = { isPrivate, headless, channel, launchOptions, connectOptions };
     targets.push(target);
     return target;
   }
@@ -1510,6 +1516,7 @@ async function executeWorker(jobs, options, slot, shutdown, report, shared) {
     const instances = [];
     let context, opening, page;
     let managedContext = null;
+    let uses = 1;
     const builtIns = new Set();
     /** Sets up a built-in fixture as a step. A browser closes with the worker, and a page with its context. */
     const setUpBuiltIn = async (name, body) => {
@@ -1530,14 +1537,14 @@ async function executeWorker(jobs, options, slot, shutdown, report, shared) {
         recycled = { ...slot, reuse: true, browserContextId: managedContext.browserContextId, client: managedContext.client, remote: managedContext.remote, target, pageOptions };
         return;
       }
-      if (!pageOptions.reuseContext && teardownErrors.length === 0 && info.status === 'passed' && !shutdown.signal.aborted && managedContext?.canRecycle() && !recycled) {
+      if (!pageOptions.reuseContext && teardownErrors.length === 0 && info.status === 'passed' && !shutdown.signal.aborted && managedContext?.canRecycle() && !recycled && uses < maxPageUses) {
         const primary = managedContext.getPrimary();
         const desc = primary.recycleDescriptor();
         primary.dispose();
         fixtureBrowser.contextReleased(managedContext.context);
         const ready = Page.resetForRecycle(
           managedContext.client, managedContext.browserContextId,
-          desc.targetId, desc.sessionId, desc.frameId, desc.origins,
+          desc.targetId, desc.sessionId, desc.frameId, desc.origins, { maxHeap: maxPageHeap },
         );
         void ready.catch(() => {});
         recycled = {
@@ -1548,6 +1555,7 @@ async function executeWorker(jobs, options, slot, shutdown, report, shared) {
           pageOptions,
           ...desc,
           ready,
+          uses,
         };
         return;
       }
@@ -1568,7 +1576,7 @@ async function executeWorker(jobs, options, slot, shutdown, report, shared) {
     const fixtureOptions = new Map(entry.groups.flatMap(group => [...group.fixtureOptions]));
     selectors.setTestIdAttribute(pageOptions.testIdAttribute || 'data-testid');
     const headless = options.cliHeadless ?? pageOptions.headless ?? pageOptions.launchOptions?.headless ?? true;
-    const target = targetFor({ ...pageOptions, headless });
+    const target = targetFor({ ...pageOptions, headless }, Boolean(shared?.privateFiles.has(entry.file)));
     let fixtureBrowser;
     function getContext(browserFixture) {
       if (opening) return opening;
@@ -1590,9 +1598,11 @@ async function executeWorker(jobs, options, slot, shutdown, report, shared) {
             : !pageOptions.reuseContext && sameEmulationOptions(slot.pageOptions, pageOptions));
           if (fits) {
             try {
+              uses = (slot.uses ?? 0) + 1;
               return await open({ slot });
             } catch {
-              await disposeRecycled(slot);
+              uses = 1;
+              void disposeRecycled(slot);
             }
           } else if (slot) void disposeRecycled(slot);
           return open();
@@ -2110,9 +2120,10 @@ class ForkedWorker {
   #result = {};
 
   constructor({ child, project, parallelIndex, workerIndex, start, shutdown, sharing }) {
+    this.lostBrowser = false;
     Object.assign(this, { project, workerIndex, parallelIndex });
     this.#child = child;
-    sharing?.serve(child);
+    sharing?.serve(child, () => { this.lostBrowser = true; });
     shutdown.cleanups.push(async signal => {
       if (child.connected) child.send({ type: 'shutdown', signal }, () => {});
       if (await workerExitedWithin(child, 2500)) return;
@@ -2174,7 +2185,8 @@ async function workerMain() {
   });
   process.once('disconnect', () => process.kill(process.pid, 'SIGTERM'));
   const send = message => process.connected && process.send(message, () => {});
-  const { config: packed, options, projectIndex, knownFiles, shared, env, ...indexes } = await started;
+  const { config: packed, options, projectIndex, knownFiles, privateFiles, env, ...indexes } = await started;
+  const shared = privateFiles && { privateFiles: new Set(privateFiles) };
   Object.assign(slot, indexes);
   await withSignalCleanup(async shutdown => {
     applyEnv({ ...env, TEST_WORKER_INDEX: String(slot.workerIndex), TEST_PARALLEL_INDEX: String(slot.parallelIndex) });
@@ -2283,7 +2295,7 @@ async function planTests({ resolved, projects, files, filters, options, reporter
   const known = [...new Set([...files.values()].flat())];
   const discovered = await collect(known, config.rootDir);
   const fileTitle = entry => relative(config.rootDir, entry.file);
-  const build = (project, cases, repeatEach) => projectSuite(project, cases, { rootDir: config.rootDir, tags: config.tags, splitFiles: !configured, repeatEach });
+  const build = (project, cases, repeatEach) => projectSuite(project, cases, { rootDir: config.rootDir, tags: config.tags, splitFiles: !configured && !resolved.choosesWorkers, repeatEach });
   const casesOf = project => {
     const { name, grep, grepInvert } = project.project;
     const wanted = titleFilter(grep, name, fileTitle, config.tags);
@@ -2378,30 +2390,59 @@ async function usefulWorkers(files, workers) {
   return most;
 }
 
+/** Code that reaches what the contexts of a browser have in common: the clipboard, and commands to the browser itself. */
+const usesWholeBrowser = /[cC]lipboard|[pP]aste|execCommand|\+(?:Key)?[cCvVxX]['"`]|\+Insert\b|startTracing|newBrowserCDPSession|['"`](?:Browser|SystemInfo|Target|Tracing)\./;
+
+/**
+ * Whether the workers of a project share a browser unless told otherwise. Only the headless shell gains from it: full
+ * Chrome spends 5 to 10 ms of its one UI thread on every navigation, so there workers that share it wait for each other.
+ */
+async function canShareBrowser({ use, ...options }) {
+  const permissions = [use.permissions, use.contextOptions?.permissions].flat();
+  if (permissions.some(permission => /clipboard/.test(permission))) return false;
+  const found = await discoverBrowser(browserOptions({ ...options, use })).catch(() => undefined);
+  return found !== undefined && /^(?:chrome-)?headless[-_]shell(?:\.exe)?$/.test(basename(found.executablePath));
+}
+
+/** With more, the shell's UI thread becomes the bottleneck of tests that mostly navigate. */
+const workersPerBrowser = 4;
+
+/** The shared browser of each project that has one. Projects with equal launch options use the same one. */
+async function shareBrowsers(projects, { resolved, options, shutdown }) {
+  const sharings = [];
+  const byProject = new Map();
+  for (const project of projects) {
+    const own = workerOptions(options, resolved, project.index);
+    if (!(options.shareBrowser ?? await canShareBrowser(own))) continue;
+    const { timeout, ...launch } = browserOptions(own);
+    let sharing = sharings.find(({ launch: other }) => isDeepStrictEqual(other, launch));
+    if (!sharing) {
+      sharing = { launch, ...shareBrowser({ ...launch, timeout }, shutdown.signal, options.shareBrowser ? Infinity : workersPerBrowser) };
+      shutdown.cleanups.push(sharing.close);
+      sharings.push(sharing);
+    }
+    byProject.set(project, sharing);
+  }
+  return byProject;
+}
+
 /** Runs the phases of a plan: setups before the projects that need them, and teardowns after. */
 async function runPhases({ resolved, overrides, known, suites, phases, options, state, shutdown, booted }) {
   const { config } = resolved;
   const successful = new Set(), envs = new Map();
   const packed = encodeConfig(resolved, overrides);
   let workerIndex = 0;
-  const sharings = new Map();
-  const shareFor = project => {
-    if (!options.shareBrowser || config.workers === 1) return;
-    if (!sharings.has(project)) {
-      const sharing = shareBrowser(browserOptions(workerOptions(options, resolved, project.index)), shutdown.signal);
-      shutdown.cleanups.push(sharing.close);
-      sharings.set(project, sharing);
-    }
-    return sharings.get(project);
-  };
-  function createWorker({ project }, parallelIndex) {
+  const isParallel = config.workers > 1 && !(resolved.choosesWorkers && config.metadata.actualWorkers === 1);
+  const privateFiles = isParallel && options.shareBrowser === undefined ? [...await filesMatching(usesWholeBrowser, known)] : [];
+  const sharings = isParallel ? await shareBrowsers(suites.keys(), { resolved, options, shutdown }) : new Map();
+  function createWorker({ project, isAlone }, parallelIndex) {
     const common = { project, parallelIndex, workerIndex: workerIndex++, shutdown };
     const env = envs.get(project);
-    if (config.workers === 1 && common.workerIndex === 0) return new LocalWorker({ ...common, env, options: { ...options, config: workerConfig(resolved) } });
-    const sharing = shareFor(project);
+    if (!isParallel && common.workerIndex === 0) return new LocalWorker({ ...common, env, options: { ...options, config: workerConfig(resolved) } });
+    const sharing = isAlone ? undefined : sharings.get(project);
     const { child, env: known_ } = booted.shift() ?? forkWorker();
     return new ForkedWorker({ ...common, child, sharing, start: { config: packed, options, projectIndex: project.index, knownFiles: known,
-      shared: Boolean(sharing), env: { ...changedEnv(known_), ...env }, workerIndex: common.workerIndex, parallelIndex } });
+      privateFiles: sharing && privateFiles, env: { ...changedEnv(known_), ...env }, workerIndex: common.workerIndex, parallelIndex } });
   }
   const isReady = project => project.deps.every(dep => successful.has(dep));
   try {
@@ -2495,7 +2536,7 @@ async function run(paths, { config: configPath, list = false, lastFailed, lastFa
       await step(() => addGitInfo(config.metadata, resolved.captureGitInfo, resolved.configDir));
       if (resolved.webServers.length && config.workers > 1) {
         const count = await usefulWorkers(files, config.workers);
-        booted.push(...Array.from({ length: count }, forkWorker));
+        if (count > 1) booted.push(...Array.from({ length: count }, forkWorker));
       }
       teardowns.push(await step(() => startWebServers(resolved.webServers, resolved.configDir, shutdown)));
       for (const path of resolved.globalTeardowns) teardowns.push(() => callScript(path, config));

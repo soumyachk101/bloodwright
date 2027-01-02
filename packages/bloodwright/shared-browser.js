@@ -68,23 +68,46 @@ export function serveBrowser(getClient, { reply: send, closed }) {
   return { forward, end };
 }
 
-// Lets forked test workers drive one browser through their parent's CDP pipe, over the fork IPC
-// channel, so sharing never opens a debugging port. Each worker keeps its own BrowserContexts.
-export function shareBrowser(options, signal) {
-  let launching;
-  const launch = () => launching ??= launchDirect(options, signal);
+/**
+ * Lets forked test workers drive browsers through their parent's CDP pipe, over the fork IPC channel, so sharing never
+ * opens a debugging port. Each worker keeps its own BrowserContexts. Up to `limit` workers use the same browser, which
+ * starts with the first of them that needs it and closes after the last one exits.
+ */
+export function shareBrowser(options, signal, limit = Infinity) {
+  const browsers = new Set();
 
-  function serve(child) {
+  function open() {
+    const browser = { workers: 0, isLost: false };
+    browser.launch = () => browser.client ??= launchDirect(options, signal).catch(error => {
+      browser.isLost = true;
+      throw error;
+    });
+    browser.close = () => browser.closing ??= Promise.resolve(browser.client).then(client => client?.close(), () => {});
+    browsers.add(browser);
+    return browser;
+  }
+
+  /** Serves a worker. `onLost` is called when the browser ends while the worker uses it. */
+  function serve(child, onLost) {
+    const browser = [...browsers].find(({ workers, isLost, closing }) => workers < limit && !isLost && !closing) ?? open();
     const send = message => { if (child.connected) child.send(message, () => {}); };
-    const { forward, end } = serveBrowser(launch, { reply: data => send({ type: 'cdp', data }), closed: () => send({ type: 'cdp-closed' }) });
+    const { forward, end } = serveBrowser(browser.launch, {
+      reply: data => send({ type: 'cdp', data }),
+      closed: () => {
+        browser.isLost = true;
+        onLost();
+        send({ type: 'cdp-closed' });
+      },
+    });
+    browser.workers++;
     child.on('message', message => { if (message.type === 'cdp') void forward(message.data); });
-    child.once('exit', end);
+    child.once('exit', () => {
+      end();
+      if (--browser.workers === 0) void browser.close().then(() => browsers.delete(browser), () => {});
+    });
   }
 
-  async function close() {
-    const client = await launching?.catch(() => {});
-    await client?.close();
-  }
+  const close = async () => { await Promise.all([...browsers].map(browser => browser.close())); };
 
   return { serve, close };
 }

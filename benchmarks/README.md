@@ -1,5 +1,27 @@
 # Benchmarks
 
+## Shared browser and page retirement
+
+What `bloodwright test` does by default since it shares the headless shell between workers and replaces a page that holds
+over 32 MiB or has served 50 tests. Cells are Playwright `1.66.1` → Bloodwright before → Bloodwright after, with four workers, the
+default on this 8-CPU machine. Before is `83b810a`, after is `16e50f8`. The harness, browsers, Node and memory metric are those of
+the section below, with medians of five rounds. No run failed.
+
+| Suite (tests) | Time, headless shell | Memory, headless shell | Time, full Chrome | Memory, full Chrome |
+| --- | ---: | ---: | ---: | ---: |
+| Playwright TodoMVC (24) | 1.97 → 1.04 → 1.07 s | 1,064 → 710 → 622 MiB | 3.06 → 1.26 → 1.26 s | 1,422 → 906 → 904 MiB |
+| Mermaid JSON-fold (6) | 2.23 → 1.48 → 1.61 s | 1,249 → 926 → 817 MiB | 2.59 → 1.87 → 1.83 s | 1,714 → 1,211 → 1,229 MiB |
+| Mermaid full DOM (63) | 11.11 → 9.25 → 10.11 s | 1,567 → 2,481 → 1,023 MiB | 13.36 → 9.72 → 10.65 s | 1,977 → 2,254 → 1,393 MiB |
+| Astro Alpine (3) | 3.55 → 2.90 → 2.81 s | 1,758 → 1,405 → 1,433 MiB | 3.79 → 2.96 → 2.96 s | 2,027 → 1,616 → 1,606 MiB |
+| SvelteKit hash routing (13) | 4.06 → 3.10 → 3.15 s | 1,302 → 875 → 834 MiB | 4.64 → 3.40 → 3.44 s | 1,671 → 1,084 → 1,092 MiB |
+
+- **Memory:** Mermaid full DOM went from 1.58× Playwright's memory to 0.65× on the shell, and from 1.14× to 0.70× on full Chrome.
+- **Cost:** Mermaid full DOM takes about 9% longer than before on both browsers, because almost every test there gets a new page. It
+  is still faster than Playwright.
+- **Sharing full Chrome** (`--share-browser`) saves more memory, but made TodoMVC 22% slower. That is why only the shell is shared by default.
+
+[Raw results](shared-browser-results.json) include every round and the `--share-browser` runs.
+
 ## Commit `70c0ada` against Playwright `1.66.1`
 
 One 8-CPU Linux machine, Node `24.22.3`, Chrome for Testing `156.0.8078.47` and its headless shell, which is Playwright's

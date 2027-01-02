@@ -12,7 +12,7 @@ const flags = {
   'last-failed-file': { value: 'required' }, list: {}, 'max-failures': { value: 'required' }, 'no-deps': {}, 'no-sandbox': {},
   output: { value: 'required' }, 'only-changed': { value: 'optional', preset: 'HEAD' }, 'pass-with-no-tests': {}, project: { value: 'list' }, quiet: {},
   'repeat-each': { value: 'required' }, retries: { value: 'required' }, shard: { value: 'required' },
-  'share-browser': {}, shuffle: { value: 'optional', preset: '' }, 'test-list': { value: 'required' }, 'test-list-invert': { value: 'required' },
+  'share-browser': {}, 'no-share-browser': {}, shuffle: { value: 'optional', preset: '' }, 'test-list': { value: 'required' }, 'test-list-invert': { value: 'required' },
   timeout: { value: 'required' }, trace: { value: 'required', choices: traceModes }, tsconfig: { value: 'required' },
   'update-snapshots': { value: 'optional', preset: 'all', short: 'u', choices: ['all', 'changed', 'missing', 'none', 'default'] },
   'update-source-method': { value: 'required', choices: ['overwrite', '3way', 'patch'] }, workers: { value: 'required', short: 'j' }, x: { short: 'x' },
@@ -132,7 +132,7 @@ export function testArguments(args) {
   return { paths, options: {
     overrides, config: values.config, project: values.project, grep: values.grep, grepInvert: values['grep-invert'], durations: values.durations,
     executablePath: values['executable-path'], headless: values.headed ? false : values.headless, chromiumSandbox: !values['no-sandbox'],
-    shareBrowser: values['share-browser'], list: values.list, noDeps: values['no-deps'], passWithNoTests: values['pass-with-no-tests'],
+    shareBrowser: values['no-share-browser'] ? false : values['share-browser'], list: values.list, noDeps: values['no-deps'], passWithNoTests: values['pass-with-no-tests'],
     lastFailed: values['last-failed'], lastFailedFile: values['last-failed-file'], onlyChanged: values['only-changed'],
     testList: values['test-list'], testListInvert: values['test-list-invert'], shardWeights: shardWeights(),
   } };

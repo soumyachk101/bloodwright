@@ -139,7 +139,7 @@ Redaction is on by default. `includeInputValues: true` includes fill, type and e
 
 ## Lightweight runner
 
-`npx bloodwright test ./tests --workers 2 --executable-path /path/to/chrome` runs a subset of Playwright specs without loading Playwright. Of 1,010 Playwright `1.66.1` APIs and behaviors checked on `main` at commit `982e9f4`, it supports 1005, partly supports 1, and lacks 4. Some unsupported options are ignored without an error, so read the [coverage report](https://github.com/raihankhan-rk/bloodwright/blob/main/evals/playwright-api/README.md) before you move a suite. It redirects ESM imports of `@playwright/test` and `bloodwright-core/test`, runs headlessly by default, and gives every test a fresh context. The default single worker runs in the CLI process.
+`npx bloodwright test ./tests --workers 2 --executable-path /path/to/chrome` runs a subset of Playwright specs without loading Playwright. Of 1,010 Playwright `1.66.1` APIs and behaviors checked on `main` at commit `982e9f4`, it supports 1005, partly supports 1, and lacks 4. Some unsupported options are ignored without an error, so read the [coverage report](https://github.com/raihankhan-rk/bloodwright/blob/main/evals/playwright-api/README.md) before you move a suite. It redirects ESM imports of `@playwright/test` and `bloodwright-core/test`, runs headlessly by default, and gives every test a fresh context. By default it uses half of the CPU cores as workers, as Playwright does; a run that needs only one worker stays in the CLI process.
 
 This runner supports the `page`, `context`, and `browser` fixtures, custom test- and worker-scoped fixtures through `test.extend()`, `testInfo`, `test.skip()`, `fixme()`, `fail()`, `slow()`, `abort()` and `info()`, tags and annotations, CSS and basic DOM role/text locators, and hooks. Use `test.use()` for `viewport`, `baseURL`, `colorScheme`, `reducedMotion`, `headless`, `extraHTTPHeaders`, `storageState`, `geolocation`, `permissions`, `userAgent`, `javaScriptEnabled`, `locale`, `offline`, `deviceScaleFactor`, `hasTouch`, `isMobile`, `screen`, `httpCredentials`, `navigationTimeout`, `actionTimeout`, `acceptDownloads`, `bypassCSP`, `contrast`, `forcedColors`, `serviceWorkers`, `locateOnlyVisible`, `reuseContext`, `contextOptions`, and `ignoreHTTPSErrors`. `launchOptions`, `channel` and `connectOptions` also work, but not inside `test.describe()`, as in Playwright. A file's `launchOptions` replaces the config's. Keep using `playwright test` with the adapter for Playwright APIs and config options outside this subset.
 
@@ -147,7 +147,7 @@ With `reuseContext: true`, tests in a worker share a page as in Playwright, with
 
 A config, project, `use` or context option this runner does not support stops the run when it could change a result, such as `webServer.ignoreHTTPSErrors`. Specs load as in Playwright: TypeScript, JSX, CommonJS, decorators, `tsconfig` paths and `build.external`. Custom reporters run as in Playwright, and so do its `list`, `line`, `dot`, `failures`, `github`, `json`, `junit`, `html`, `blob`, `perfetto` and `null` reporters. `bloodwright merge-reports` merges the blob reports of shards, and `bloodwright show-report` opens an HTML report. Without a `reporter` setting, tests are reported with `list`, or `dot` when `CI` is set. `--reporter summary` prints only failures and a line with the counts. Settings that only change output, such as `updateSourceMethod` and the `coverage` reporter, are listed in a warning and ignored.
 
-With multiple workers and a config file, tests in each spec stay together unless `fullyParallel` is enabled. Without a config, independent tests are assigned to the next available worker and specs with `beforeAll` or `afterAll` stay together. A spec with `test.describe.serial()` always stays on one worker in declaration order. After a failed test, the other tests continue in a new worker process, as in Playwright. The rest of a serial suite is skipped, and the suite retries as a whole.
+With multiple workers and a config file, tests in each spec stay together unless `fullyParallel` is enabled. Without a config, that is also the default; once you pass `--workers`, independent tests are assigned to the next available worker and specs with `beforeAll` or `afterAll` stay together. A spec with `test.describe.serial()` always stays on one worker in declaration order. After a failed test, the other tests continue in a new worker process, as in Playwright. The rest of a serial suite is skipped, and the suite retries as a whole.
 
 The supported subset includes:
 
@@ -164,7 +164,15 @@ The supported subset includes:
 
 `page.viewportSize()` synchronously returns the configured `{ width, height }` (1280 × 720 by default). With `test.use({ viewport: null })` it returns `null` until you call `page.setViewportSize()`. It takes no arguments and does not measure the browser window.
 
-With `--workers` above 1, `--share-browser` runs every worker against one browser process instead of one each. Workers still give every test its own BrowserContext, and reach the browser through the runner's private CDP pipe, so no debugging port opens. A browser crash then fails the tests of every worker.
+With more than one worker and `chrome-headless-shell`, up to four workers share one browser process. Every test still has its own BrowserContext, and workers reach the browser through the runner's private CDP pipe, so no debugging port opens. Projects share a browser when their launch options are equal. Some things stay separate:
+
+- Full Chrome gets one browser per worker, because tests that mostly navigate ran 20% to 45% slower when they shared it.
+- The clipboard, browser traces and browser-level CDP commands belong to a whole browser. A spec that mentions one of them, itself or in a project file it imports, runs in a browser of its worker's own. Code in `node_modules` is not checked.
+- If a test ends the shared browser, the tests it interrupted in other workers run again with a browser of their own, without using up a retry. Tests in a serial suite count as failed instead.
+
+`--no-share-browser` gives every worker its own browser, and `--share-browser` makes all workers share one, with any Chromium browser and without the clipboard check.
+
+Between tests, a worker passes its page on to the next test when nothing in it needs a fresh one. It replaces the page after 50 tests, or once the page's heap is over 32 MiB, because a kept page also keeps memory of earlier tests.
 
 An unhandled rejection, an error thrown in a timer, or a `process.exit()` fails the test that caused it, and the rest of the run continues. If a worker process dies, its running test fails (or is retried) and a new worker runs the remaining tests. With one worker, tests run in the CLI process, so a native crash still ends the run.
 
