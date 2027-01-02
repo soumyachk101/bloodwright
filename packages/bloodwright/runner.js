@@ -11,6 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { launchDirect } from './direct.js';
 import { shareBrowser, sharedBrowserClient } from './shared-browser.js';
 import { browserPath, operationTimeout, timeoutSignal } from './launcher.js';
+import { onSandboxOff, sandboxOptional, warnSandboxOff } from './linux-sandbox.js';
 import { disposable, exposeSource, installBinding } from './runner-bindings.js';
 import { devices } from './runner-devices.js';
 import { cookieFilter, filterCookies, fromProtocolCookie, toProtocolCookie } from './runner-cookies.js';
@@ -694,7 +695,7 @@ const closeErrorText = error => error?.message ?? String(error);
 function browserOptions({ timeout, shareBrowser: _, expect: _expect, retries: _retries, use, cliHeadless: _headless, cliTrace: _trace,
   config: _config, projectIndex: _project, ...options }) {
   const given = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
-  return { timeout: timeout && Math.max(timeout, 30_000), ...launchSettings(use), ...given };
+  return { timeout: timeout && Math.max(timeout, 30_000), ...launchSettings(use), ...given, [sandboxOptional]: true };
 }
 
 function checkGeolocation(value) {
@@ -1270,13 +1271,17 @@ function connectionTimeout() {
   return timeout === undefined ? 30_000 : timeout && Math.max(timeout, 30_000);
 }
 
+/** Global setup and teardown run outside any worker. */
+let runsGlobalScripts = false;
+
 async function launchClient(options, { profile, startupPage } = {}) {
   const unknown = Object.keys(options).filter(key => !launchOptionNames.has(key));
   if (unknown.length) throw new Error('Unsupported browser launch options: ' + unknown.join(', '));
   const worker = attachments.getStore();
   const settings = { ...worker?.launchDefaults?.(), ...defined(options) };
   const signal = AbortSignal.any([runtime.getStore()?.signal, worker?.controller.signal].filter(Boolean));
-  const launch = { ...launchSettings({ launchOptions: settings }), engine: settings.engine, headless: settings.headless, ...defined({ profile }) };
+  const launch = { ...launchSettings({ launchOptions: settings }), engine: settings.engine, headless: settings.headless, ...defined({ profile }),
+    [sandboxOptional]: Boolean(worker) || runsGlobalScripts };
   if (startupPage) launch.args = [...launch.args ?? [], 'about:blank'];
   return { client: logProtocol(await openOutside(launch, signal), settings.logger), settings };
 }
@@ -2131,6 +2136,7 @@ class ForkedWorker {
           for (const attachment of message.attachments) if (attachment.body !== undefined) attachment.body = Buffer.from(attachment.body, 'base64');
           return this.#listener.testEnd(message);
         case 'done': return this.#done.resolve(message);
+        case 'sandboxOff': return warnSandboxOff();
         case 'stopped': this.#result = message;
       }
     });
@@ -2174,6 +2180,7 @@ async function workerMain() {
   });
   process.once('disconnect', () => process.kill(process.pid, 'SIGTERM'));
   const send = message => process.connected && process.send(message, () => {});
+  onSandboxOff(() => send({ type: 'sandboxOff' }));
   const { config: packed, options, projectIndex, knownFiles, shared, env, ...indexes } = await started;
   Object.assign(slot, indexes);
   await withSignalCleanup(async shutdown => {
@@ -2332,6 +2339,7 @@ async function planTests({ resolved, projects, files, filters, options, reporter
 
 /** Calls the function that a global setup or teardown file exports. */
 async function callScript(path, config) {
+  runsGlobalScripts = true;
   return (await importDefault(path, 'function'))(config);
 }
 

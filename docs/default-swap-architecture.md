@@ -174,10 +174,12 @@ GitHub-hosted Ubuntu 24.04, 4 CPUs, restriction on, medians of 7 rounds, wall ti
 
 Turning the sandbox off instead gives 248 ms and 212 MiB, 452 ms and 407 MiB, and 1,101 ms and 320 MiB for the engine.
 
-Two setups do not get the shell:
+Two setups have no usable helper:
 
-- **GitHub-hosted runners.** Their image removes the setuid bit from Chrome's helper, so launches stay on full Chrome, the "before" columns. The table needed `chown root:root` and `chmod 4755` on `/opt/google/chrome/chrome-sandbox`, which are the package's own permissions.
-- **No helper and no full browser, only Playwright's shell.** The launch fails, with a message that says why. An AppArmor profile that allows the shell fixes it and keeps the sandbox, but needs root once. `chromiumSandbox: false` also works.
+- **GitHub-hosted runners.** Their image removes the setuid bit from Chrome's helper. The table needed `chown root:root` and `chmod 4755` on `/opt/google/chrome/chrome-sandbox`, which are the package's own permissions.
+- **No helper and no full browser, only Playwright's shell.** An AppArmor profile that allows the shell keeps the sandbox, but needs root once.
+
+There, the entry points that replace Playwright (`compat`, `bloodwright-core/test`, `bloodwright test`, and Python's `sync_api` and `async_api`) run the shell without its sandbox and print a warning. A page that exploits a browser bug could then reach everything the user's account can, which is already the case in Playwright. The CLI, MCP and direct APIs keep the sandbox: they use full Chrome, or fail with a message that says why. So does `chromiumSandbox: true`.
 
 ## Reproduce
 

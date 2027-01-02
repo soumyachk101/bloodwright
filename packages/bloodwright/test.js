@@ -6,7 +6,7 @@ export const {
   _android, _baseTest, _electron, _utilityTest, defineConfig, devices, errors, expect,
   firefox, mergeExpects, mergeTests, request, selectors, webkit,
 } = runner;
-export const chromium = withBloodwright(testChromium);
+export const chromium = withBloodwright(testChromium, { replacesPlaywright: true });
 
 // Launches through the runner's own `playwright` so tracing, screenshots, and `use` options keep applying.
 // The `proxy` use option of the running test or hook, which outranks a launch proxy.
@@ -30,7 +30,7 @@ export const test = base.extend({
     } else {
       const options = { ...launchOptions, ...bloodwright, headless };
       if (channel !== undefined) options.channel = channel;
-      browser = await launch(playwright.chromium, options, { useProxy: () => useProxy });
+      browser = await launch(playwright.chromium, options, { replacesPlaywright: true, useProxy: () => useProxy });
     }
     await use(browser);
     await browser.close({ reason: 'Test ended.' });

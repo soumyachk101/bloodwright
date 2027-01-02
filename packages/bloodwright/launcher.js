@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { sandboxHelp, shellSandbox, shellSandboxBlocked } from './linux-sandbox.js';
+import { sandboxBlocked, sandboxHelp, sandboxLaunch, sandboxOptional } from './linux-sandbox.js';
 import { findHeadlessShell } from './playwright-cache.js';
 import { loadPeer } from './playwright-peer.js';
 
@@ -165,7 +165,7 @@ const extensionSwitch = /^--(?:load-extension|disable-extensions-except)=/;
  * the full browser: the shell has no extensions, and an older build can discard a newer browser's profile data.
  */
 export async function discoverBrowser({
-  engine = 'auto', executablePath, channel, headless = true, profile, args = [], chromiumSandbox, env = {},
+  engine = 'auto', executablePath, channel, headless = true, profile, args = [], chromiumSandbox, env = {}, [sandboxOptional]: optional,
 } = {}) {
   if (!['auto', 'blood', 'chromium'].includes(engine)) throw new Error('Unknown browser engine');
   const searchEnv = { ...process.env, ...env };
@@ -187,7 +187,7 @@ export async function discoverBrowser({
   if (engine !== 'blood') {
     const shell = headless ? findHeadlessShell(searchEnv) : undefined;
     if (shell && profile === undefined && !args.some(arg => extensionSwitch.test(arg))
-      && !shellSandboxBlocked({ args, chromiumSandbox, env })) {
+      && !sandboxBlocked(shell, { args, chromiumSandbox, env, [sandboxOptional]: optional })) {
       return { executablePath: shell, engine: 'chromium' };
     }
     for (const name of chromiumNames) {
@@ -435,8 +435,8 @@ async function launchLocal(options, pipeTransport, signal) {
     signal?.throwIfAborted();
     // The pipe lets Chromium exit when its parent goes away.
     const lifecyclePipe = browser.engine === 'chromium' && !pipeTransport;
-    const sandbox = shellSandbox(browser.executablePath, options);
-    const flags = [...sandbox.args, ...launchArgs(browser.engine, profile, options, pipeTransport)];
+    const sandbox = sandboxLaunch(browser.executablePath, options);
+    const flags = [...sandbox.args, ...launchArgs(browser.engine, profile, sandbox.options, pipeTransport)];
     // Blood Browser's own `about:blank` does not count; only a page the caller asked for does.
     startupPage = browser.engine === 'chromium' ? !flags.includes('--no-startup-window') : opensPage(options.args);
     child = spawn(browser.executablePath, lifecyclePipe ? ['--remote-debugging-pipe', ...flags] : flags, {
@@ -525,7 +525,7 @@ async function launchLocal(options, pipeTransport, signal) {
       }
     })();
   }
-  const exitHelp = browser.engine === 'chromium' && shellSandboxBlocked(options) ? '. ' + sandboxHelp : '';
+  const exitHelp = browser.engine === 'chromium' && sandboxBlocked(browser.executablePath, options) ? '. ' + sandboxHelp : '';
   const deadline = timeout ? performance.now() + timeout : Infinity;
   try {
     if (pipeTransport) {
