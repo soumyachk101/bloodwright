@@ -11,8 +11,11 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { connectDirect } from 'bloodwright-core';
 import { ensureDaemon, getDaemonStatus, sendDaemonRequest, startDaemonServer, stopDaemon } from 'bloodwright-core/daemon';
 import { batchRequestTimeout } from '../cli-timeout.js';
+import { launchBrowser, linuxGroupHasLiveProcesses, trackedProfileEnv } from '../launcher.js';
+import { pauseStorage } from './fixtures/pause-storage.js';
 
 const exec = promisify(execFile);
 const cliPath = fileURLToPath(new URL('../cli.js', import.meta.url));
@@ -254,6 +257,73 @@ test('starts the daemon while preserving an old profile still in use', {
   }
 });
 
+test('reaps a tracked browser group that survives its daemon and ignores SIGTERM', {
+  skip: process.platform !== 'linux' && 'Requires Linux /proc',
+  timeout: 10_000,
+}, async () => {
+  const daemonDir = await mkdtemp(join(tmpdir(), 'bw-owned-profile-'));
+  const profiles = join(daemonDir, 'profiles');
+  const profile = join(profiles, 'chromium-0-ABC123', 'profile');
+  let daemon;
+  let holder;
+  let exited;
+  try {
+    await mkdir(profile, { recursive: true, mode: 0o700 });
+    holder = spawn(process.execPath, [
+      '-e', 'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 60_000)',
+      '--', '--user-data-dir=' + profile,
+    ], { detached: true, env: { ...process.env, [trackedProfileEnv]: profile }, stdio: ['ignore', 'pipe', 'inherit'] });
+    exited = once(holder, 'exit');
+    await once(holder.stdout, 'data');
+    daemon = await startDaemonServer({ daemonDir });
+    assert.deepEqual(await exited, [null, 'SIGKILL']);
+    assert.deepEqual(await readdir(profiles), []);
+  } finally {
+    holder?.kill('SIGKILL');
+    await exited;
+    await daemon?.stop();
+    await rm(daemonDir, { recursive: true, force: true });
+  }
+});
+
+test('reaps a tracked browser helper after the browser exits on SIGTERM', {
+  skip: process.platform !== 'linux' && 'Requires Linux /proc',
+  timeout: 10_000,
+}, async () => {
+  const daemonDir = await mkdtemp(join(tmpdir(), 'bw-owned-helper-'));
+  const profiles = join(daemonDir, 'profiles');
+  const profile = join(profiles, 'chromium-0-ABC123', 'profile');
+  let daemon;
+  let holder;
+  let exited;
+  try {
+    await mkdir(profile, { recursive: true, mode: 0o700 });
+    holder = spawn(process.execPath, ['-e', `
+      const helper = require('node:child_process').spawn(process.execPath, ['-e',
+        'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 60_000)',
+      ]);
+      helper.stdout.once('data', () => console.log('ready'));
+      process.on('SIGTERM', () => process.exit(0));
+    `, '--', '--user-data-dir=' + profile], {
+      detached: true, env: { ...process.env, [trackedProfileEnv]: profile }, stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    exited = once(holder, 'exit');
+    await once(holder.stdout, 'data');
+    daemon = await startDaemonServer({ daemonDir });
+    assert.deepEqual(await exited, [0, null]);
+    assert.equal(await linuxGroupHasLiveProcesses(holder.pid), false, 'browser helper is still running');
+    assert.deepEqual(await readdir(profiles), []);
+  } finally {
+    if (holder?.pid) {
+      try { process.kill(-holder.pid, 'SIGKILL'); }
+      catch (error) { if (error.code !== 'ESRCH') throw error; }
+    }
+    await exited;
+    await daemon?.stop();
+    await rm(daemonDir, { recursive: true, force: true });
+  }
+});
+
 test('cancels timed-out queued and running work and handles client disconnects', {
   ...live, skip: live.skip || (process.platform === 'win32' && 'Requires a Unix socket'),
   timeout: 90_000,
@@ -373,6 +443,50 @@ test('recovers a crashed Chromium and removes orphaned profiles after daemon SIG
   }
 });
 
+test('persists a CLI profile and names click blockers unless forced', live, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'bw-profile-'));
+  const daemonDir = join(directory, 'daemon');
+  const profile = join(directory, 'sign-in');
+  const server = createServer((_, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
+    .end(`<!doctype html><button>Continue</button>
+      <div id="cookie-banner" class="modal-overlay" style="position:fixed;inset:0"
+        onclick="this.dataset.clicked = 'yes'"></div>`));
+  const run = async (cwd, ...args) => (await exec(process.execPath, [cliPath, ...args], {
+    cwd,
+    env: { ...process.env, BLOODWRIGHT_DAEMON_DIR: daemonDir, BLOODWRIGHT_BROWSER_PATH: executablePath },
+    timeout: 30_000,
+  })).stdout.trim();
+  const cli = (...args) => run(directory, ...args);
+  try {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const url = 'http://127.0.0.1:' + server.address().port;
+    await run(tmpdir(), 'daemon', 'start');
+    await cli('open', url, '--engine', 'chromium', '--profile', 'sign-in');
+    await assert.rejects(cli('open', url, '--profile', 'other'),
+      /Cannot change profile on an open session; close it first/);
+    await cli('eval', `localStorage.setItem('bw', 'stored'); document.cookie = 'bw=signed-in; Max-Age=3600; Path=/'`);
+    await assert.rejects(cli('click', 'button'), /Cannot click target: obscured by div#cookie-banner\.modal-overlay/);
+    assert.equal(await cli('click', 'button', '--force'), 'ok');
+    assert.equal(await cli('eval', 'document.querySelector("#cookie-banner").dataset.clicked'), 'yes');
+    await pauseStorage(profile);
+    await cli('close');
+    assert.equal((await stat(profile)).isDirectory(), true);
+
+    const reopened = JSON.parse(await cli('batch', JSON.stringify([
+      { action: 'open', url, engine: 'chromium', profile: 'sign-in' },
+    ])));
+    assert.equal(reopened.stepsCompleted, 1);
+    assert.equal(await cli('eval', 'localStorage.getItem("bw")'), 'stored');
+    assert.match(await cli('eval', 'document.cookie'), /\bbw=signed-in\b/);
+    await cli('close');
+    assert.equal((await stat(profile)).isDirectory(), true);
+  } finally {
+    server.close();
+    await stopDaemon({ daemonDir });
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('keeps CLI sessions alive across subprocesses and stops the daemon', {
   skip: !executablePath && 'Set BLOODWRIGHT_TEST_CHROME for live Chrome tests',
   timeout: 60_000,
@@ -428,17 +542,19 @@ test('keeps CLI sessions alive across subprocesses and stops the daemon', {
     await assert.rejects(cli('batch', '[{"action":"wait","target":200},{"action":"click","target":"#missing"}]',
       '--timeout', '100', '-s', 'fixture', '--json'), error => {
       assert.equal(error.code, 1);
-      const { stepIndex, stepsCompleted, error: message } = JSON.parse(error.stdout);
+      const { stepIndex, stepsCompleted, error: message, outcome, results } = JSON.parse(error.stdout);
       assert.equal(stepIndex, 1);
       assert.equal(stepsCompleted, 1);
       assert.match(message, /Timeout 100ms exceeded/);
+      assert.equal(outcome.status, 'failed');
+      assert.equal(results[1].outcome.evidence.dispatched, false);
       return true;
     });
     assert.equal(JSON.parse(await cli('status', '-s', 'fixture', '--json')).open, true);
     await assert.rejects(cli('click', 'button', '--snap', '--snap-diff', '-s', 'fixture'), /not both/);
     await cli('tab', 'new', url, '-s', 'fixture');
     await assert.rejects(cli('wait', '.never-present', '--timeout', '150', '-s', 'fixture'), {
-      code: 1, stderr: /locator\.waitFor: Timeout 150ms exceeded/,
+      code: 1, stderr: /Timeout 150ms exceeded/,
     });
     assert.equal(JSON.parse(await cli('tabs', '-s', 'fixture', '--json')).tabs.length, 2);
     assert.equal(await cli('sessions'), 'fixture');
@@ -453,5 +569,37 @@ test('keeps CLI sessions alive across subprocesses and stops the daemon', {
       server.close();
       await rm(daemonDir, { recursive: true, force: true });
     }
+  }
+});
+
+test('CLI attaches over WebSocket CDP without closing the external browser', live, async (t) => {
+  const external = await launchBrowser({ executablePath, timeout: 10_000 });
+  t.after(() => external.close());
+  const daemonDir = await mkdtemp(join(tmpdir(), 'bw-cli-remote-'));
+  t.after(async () => {
+    try {
+      await stopDaemon({ daemonDir });
+    } finally {
+      await rm(daemonDir, { recursive: true, force: true });
+    }
+  });
+  const cli = async (...args) => (await exec(process.execPath, [cliPath, ...args], {
+    env: { ...process.env, BLOODWRIGHT_DAEMON_DIR: daemonDir, BLOODWRIGHT_DRIVER: 'direct',
+      BLOODWRIGHT_BROWSER_PATH: join(daemonDir, 'no-local-browser') },
+    timeout: 15_000,
+  })).stdout.trim();
+
+  const url = 'data:text/html,<title>Remote CLI</title><h1>External browser</h1>';
+  assert.equal(JSON.parse(await cli('open', url, '--cdp-url', external.endpoint, '--json')).title, 'Remote CLI');
+  assert.match(await cli('snapshot'), /heading "External browser"/);
+  assert.equal(await cli('eval', 'document.querySelector("h1").textContent'), 'External browser');
+  assert.equal(JSON.parse(await cli('close', '--json')).closed, true);
+  assert.equal(JSON.parse(await cli('status', '--json')).open, false);
+
+  const browser = await connectDirect(external.endpoint, { timeout: 5_000 });
+  try {
+    assert.ok((await browser.send('Browser.getVersion')).product);
+  } finally {
+    await browser.close();
   }
 });
