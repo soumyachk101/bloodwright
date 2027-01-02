@@ -862,6 +862,8 @@ test('runner click checks two frames, pipelines a simple press, and rechecks aft
 test('a click whose target is covered or moves as the mouse arrives tries again, without a click elsewhere', live, async t => {
   const { path } = await spec(t, `
     import assert from 'node:assert/strict';
+    import { once } from 'node:events';
+    import { createServer } from 'node:http';
     import { test } from '@playwright/test';
     const html = '<style>body{margin:0}button{position:absolute;left:150px;top:50px}</style><button>Go</button>'
       + '<aside hidden style="position:fixed;inset:0"></aside>';
@@ -897,17 +899,30 @@ test('a click whose target is covered or moves as the mouse arrives tries again,
       await frame.locator('button').click();
       assert.deepEqual(await frame.evaluate('events'), pressed);
     });
+    for (const method of ['click', 'dblclick']) test(method + ' on a link whose page does not answer', async ({ page }) => {
+      const server = createServer(() => {}).listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      try {
+        await page.setContent('<a href="http://127.0.0.1:' + server.address().port + '">Go</a>');
+        await page.locator('a')[method]({ timeout: 3000, noWaitAfter: true });
+      } finally {
+        server.closeAllConnections();
+        server.close();
+      }
+    });
     test('page that the click replaces or closes', async ({ page }) => {
       await page.setContent('<button onclick="document.open(); document.write(1); document.close()">Go</button>');
       await page.locator('button').click();
       assert.equal(await page.evaluate('document.body.textContent'), '1');
       const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open('about:blank'); })]);
       await popup.setContent('<button onclick="window.close()">Close</button>');
-      await Promise.all([popup.waitForEvent('close'), popup.locator('button').click()]);
+      // As in Playwright, the page can be gone before Chrome answers the click.
+      const click = popup.locator('button').click({ timeout: 5000 }).catch(error => assert.match(error.message, /has been closed/));
+      await Promise.all([popup.waitForEvent('close'), click]);
     });
   `);
   const { stdout } = await run(path, '--executable-path', executablePath);
-  assert.match(stdout, /4 passed, 0 failed, 0 skipped/);
+  assert.match(stdout, /6 passed, 0 failed, 0 skipped/);
 });
 
 test('runner bounds a delayed locator click by its own timeout and releases the mouse', live, async (t) => {

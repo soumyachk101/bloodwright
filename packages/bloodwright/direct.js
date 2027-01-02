@@ -173,7 +173,18 @@ export class CDPClient extends EventEmitter {
         pending.resolve(message.result ?? {});
       }
     } else if (typeof message.method === 'string') {
+      if (message.method === 'Target.detachedFromTarget') this.#rejectSession(message.params?.sessionId);
       this.emit('event', message);
+    }
+  }
+
+  /** Chrome does not answer the commands that a closed page still had to run. */
+  #rejectSession(sessionId) {
+    for (const [id, pending] of this.#pending) {
+      if (!sessionId || pending.sessionId !== sessionId) continue;
+      this.#pending.delete(id);
+      clearTimeout(pending.timer);
+      pending.reject(new Error('CDP session closed: Target page, context or browser has been closed'));
     }
   }
 
@@ -186,7 +197,7 @@ export class CDPClient extends EventEmitter {
         this.#pending.delete(id);
         reject(new Error('CDP command timed out: ' + method));
       }, this.#timeout) : undefined;
-      this.#pending.set(id, { resolve, reject, timer });
+      this.#pending.set(id, { resolve, reject, timer, sessionId });
       try {
         onDispatch?.();
         this.#transport.send(payload);
@@ -226,14 +237,14 @@ export class CDPClient extends EventEmitter {
     const promises = new Array(count);
     const entries = new Array(count);
     for (let i = 0; i < count; i++) {
-      const [method] = commands[i];
+      const [method, , sessionId] = commands[i];
       const id = ids[i];
       promises[i] = new Promise((resolve, reject) => {
         const timer = this.#timeout ? setTimeout(() => {
           this.#pending.delete(id);
           reject(new Error('CDP command timed out: ' + method));
         }, this.#timeout) : undefined;
-        const entry = { resolve, reject, timer };
+        const entry = { resolve, reject, timer, sessionId };
         entries[i] = entry;
         this.#pending.set(id, entry);
       });

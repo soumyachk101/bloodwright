@@ -635,8 +635,9 @@ async function inspect({ selectors, operation, value, remaining, previous, guard
   const clickGuard = Symbol.for('bloodwright.clickGuard');
   if (previous?.guard) {
     const current = globalThis[clickGuard];
-    // A click that replaced the document also removed its guard.
+    // The guard is gone once the target got the press, or with the document that the click replaced.
     if (current?.id !== previous.guard) return { count: 1, point: previous.point };
+    if (previous.wait) return await current.verdict;
     current.remove();
     return current.result ?? { count: 1, point: previous.point };
   }
@@ -1196,19 +1197,25 @@ async function inspect({ selectors, operation, value, remaining, previous, guard
     globalThis[clickGuard]?.remove();
     const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'];
     const windows = [view, ...frameChain(el).map(host => host.ownerDocument.defaultView)];
-    const current = { id: Math.random().toString(36).slice(2) };
+    const { promise: verdict, resolve } = Promise.withResolvers();
+    const current = { id: Math.random().toString(36).slice(2), verdict };
     const listener = event => {
       if (!event.isTrusted) return;
       current.result ??= !el.isConnected ? { count: 0 }
         : event.currentTarget === view ? hitTest({ x: event.clientX, y: event.clientY })
           : blocked('element covered by <' + event.target.localName + '>');
-      if (current.result.point) return;
+      resolve(current.result);
+      if (current.result.point) {
+        current.remove();
+        return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
     };
     current.remove = () => {
       for (const win of windows) for (const type of types) win.removeEventListener(type, listener, true);
       delete globalThis[clickGuard];
+      resolve({ count: 1, point: {} });
     };
     for (const win of windows) for (const type of types) win.addEventListener(type, listener, { capture: true, passive: false });
     globalThis[clickGuard] = current;
@@ -3458,11 +3465,13 @@ export class Locator {
     const mask = modifiers === undefined ? this.#page.modifiers : modifierMask(modifiers);
     const deadline = hold && timeout ? performance.now() + timeout : Infinity;
     const pipelined = !trial && !force && !touch && operation !== 'hover' && hold === 0 && (clickCount === 1 || clickCount === 2);
+    // Reaching a frame takes several round trips, so the page cannot be asked about the press before it arrives.
+    const inFrame = hasFrameSelector(this.selectors) || frameRef(this.selectors);
     const hit = await this.#retry(async remaining => {
       let started = false;
       const starting = this.#page.modulesStarted().then(() => { started = true; });
       starting.catch(() => {});
-      const state = await this.inspect(operation, value, { position, force, scroll, guard: pipelined, remaining: Number.isFinite(remaining) ? remaining : undefined });
+      const state = await this.inspect(operation, value, { position, force, scroll, guard: pipelined && !inFrame, remaining: Number.isFinite(remaining) ? remaining : undefined });
       // Scripts that ran after the inspection can have moved the element or added hover code, so check it again below.
       if (!started) {
         await starting;
@@ -3475,9 +3484,16 @@ export class Locator {
       }
       if (state.fastPipeline && pipelined) return state;
       if (state.guard) {
+        // Chrome runs no script while a navigation that the click starts is pending, so the page is asked before.
+        let result;
+        const verdict = this.inspect(operation, value, { previous: { ...state, wait: true } });
+        verdict.then(value => { result = value; }, () => {});
         await this.#page.mouse.click(state.point.x, state.point.y, { button, clickCount, fastPipeline: true, modifiers: mask });
-        // The click can close the page or the frame.
-        const result = await this.inspect(operation, value, { previous: state }).catch(() => state);
+        if (!result) {
+          // No press arrived yet. The click can also have closed the page or the frame.
+          result = await Promise.race([verdict, this.inspect(operation, value, { previous: state })]).catch(() => state);
+        }
+        if (!result.point) await this.inspect(operation, value, { previous: state }).catch(() => {});
         return result.point ? { ...result, clicked: true } : result;
       }
       if (trial && operation === 'hover') await this.evaluate(hideNextMouseMove, undefined, { timeout: Number.isFinite(remaining) ? Math.max(1, Math.ceil(remaining)) : 0 });
