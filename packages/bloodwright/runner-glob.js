@@ -15,12 +15,19 @@ function expandBraces(pattern) {
     }
     if (end === -1) return [pattern];
     const body = pattern.slice(start + 1, end);
-    const range = /^(-?\d+)\.\.(-?\d+)$/.exec(body);
+    const range = /^(-?\d+)\.\.(-?\d+)(?:\.\.(-?\d+))?$/.exec(body);
     let parts;
     if (cuts.length > 1) parts = [...cuts, end].slice(0, -1).map((cut, index) => pattern.slice(cut + 1, [...cuts, end][index + 1]));
     else if (range) {
       const [from, to] = [Number(range[1]), Number(range[2])];
-      parts = Array.from({ length: Math.abs(to - from) + 1 }, (_, index) => String(from + Math.sign(to - from) * index));
+      // A step's sign never reverses the range, and a zero step counts as one, as in brace-expansion.
+      const step = Math.max(Math.abs(Number(range[3] ?? 1)), 1) * (to < from ? -1 : 1);
+      // Padding either endpoint pads every value to that width, after any minus sign: {01..03}, {-03..01}.
+      const digits = [range[1], range[2]].map(text => text.replace('-', ''));
+      const width = digits.some(text => text.length > 1 && text.startsWith('0')) ? Math.max(...digits.map(text => text.length)) : 0;
+      parts = [];
+      for (let value = from; step > 0 ? value <= to : value >= to; value += step)
+        parts.push(String(Math.abs(value)).padStart(width, '0').replace(/^/, value < 0 ? '-' : ''));
     } else continue;
     return parts.flatMap(part => expandBraces(pattern.slice(0, start) + part + pattern.slice(end + 1)));
   }
@@ -64,11 +71,29 @@ function segmentSource(segment) {
       source += sep + '*?';
     } else if (char === '?') source += sep;
     else if (char === '[') {
-      const end = segment.indexOf(']', index + 2);
+      // A `]` right after `[` or `[!` is a literal member, so it cannot close the class: []a], [!]a].
+      let cursor = index + 1;
+      const negate = segment[cursor] === '!';
+      if (negate) cursor++;
+      const bodyStart = cursor;
+      if (segment[cursor] === ']') cursor++;
+      let end = -1;
+      for (let scan = cursor; scan < segment.length; scan++) {
+        if (segment[scan] === '\\') scan++;
+        else if (segment[scan] === ']') { end = scan; break; }
+      }
       if (end === -1) source += '\\[';
       else {
-        const body = segment.slice(index + 1, end).replace(/\\/g, '\\\\').replace(/^!/, '^');
-        source += '(?!/)[' + body + ']';
+        let body = '';
+        for (let scan = bodyStart; scan < end; scan++) {
+          const member = segment[scan];
+          if (member === '\\' && scan + 1 < end) {
+            const escaped = segment[++scan];
+            body += '\\]^-['.includes(escaped) ? '\\' + escaped : escaped;
+          }
+          else body += member === ']' ? '\\]' : member;
+        }
+        source += '(?!/)[' + (negate ? '^' : '') + body + ']';
         index = end;
       }
     } else if (char === '\\' && index + 1 < segment.length) source += escape(segment[++index]);
