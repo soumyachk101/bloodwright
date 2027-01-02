@@ -1,0 +1,123 @@
+{
+  "machine": "GitHub-hosted ubuntu-24.04 image unchanged, 4 CPUs, kernel.apparmor_restrict_unprivileged_userns=1; the shell runs without its sandbox",
+  "rounds": 7,
+  "rows": [
+    {
+      "iterations": 1,
+      "n": 1,
+      "arm": "stock@default",
+      "wallMs": 623.9,
+      "pssMiB": 301.1,
+      "browserPssMiB": 187.3,
+      "otherPssMiB": 113.6,
+      "importMs": 309.8,
+      "launchMs": 107.8,
+      "workMs": 122,
+      "closeMs": 29.2
+    },
+    {
+      "iterations": 1,
+      "n": 1,
+      "arm": "compat@chrome-headless-shell",
+      "wallMs": 548.6,
+      "pssMiB": 264.7,
+      "browserPssMiB": 177.5,
+      "otherPssMiB": 87.1,
+      "importMs": 238.6,
+      "launchMs": 120.2,
+      "workMs": 115.7,
+      "closeMs": 24.2
+    },
+    {
+      "iterations": 1,
+      "n": 1,
+      "arm": "compat@/opt/google/chrome/chrome",
+      "wallMs": 762.8,
+      "pssMiB": 390.6,
+      "browserPssMiB": 302.5,
+      "otherPssMiB": 87.3,
+      "importMs": 223.5,
+      "launchMs": 274.5,
+      "workMs": 146.7,
+      "closeMs": 65
+    },
+    {
+      "iterations": 1,
+      "n": 4,
+      "arm": "stock@default",
+      "wallMs": 1205.8,
+      "pssMiB": 718.7,
+      "browserPssMiB": 310.2,
+      "otherPssMiB": 387.2,
+      "importMs": 572.6,
+      "launchMs": 223.6,
+      "workMs": 194.8,
+      "closeMs": 43.2
+    },
+    {
+      "iterations": 1,
+      "n": 4,
+      "arm": "compat@chrome-headless-shell",
+      "wallMs": 969.6,
+      "pssMiB": 620.3,
+      "browserPssMiB": 324.6,
+      "otherPssMiB": 291.4,
+      "importMs": 354.5,
+      "launchMs": 304.6,
+      "workMs": 192.3,
+      "closeMs": 39.3
+    },
+    {
+      "iterations": 1,
+      "n": 4,
+      "arm": "compat@/opt/google/chrome/chrome",
+      "wallMs": 1507.8,
+      "pssMiB": 867.3,
+      "browserPssMiB": 572.3,
+      "otherPssMiB": 290.1,
+      "importMs": 358.4,
+      "launchMs": 622.3,
+      "workMs": 252.4,
+      "closeMs": 120.5
+    },
+    {
+      "iterations": 50,
+      "n": 1,
+      "arm": "stock@default",
+      "wallMs": 4069.7,
+      "pssMiB": 424.1,
+      "browserPssMiB": 302.6,
+      "otherPssMiB": 124.3,
+      "importMs": 300.8,
+      "launchMs": 102.1,
+      "workMs": 3598.1,
+      "closeMs": 25.3
+    },
+    {
+      "iterations": 50,
+      "n": 1,
+      "arm": "compat@chrome-headless-shell",
+      "wallMs": 3951.6,
+      "pssMiB": 405.6,
+      "browserPssMiB": 293.9,
+      "otherPssMiB": 111.4,
+      "importMs": 226.5,
+      "launchMs": 118.6,
+      "workMs": 3528,
+      "closeMs": 21.4
+    },
+    {
+      "iterations": 50,
+      "n": 1,
+      "arm": "compat@/opt/google/chrome/chrome",
+      "wallMs": 4725.4,
+      "pssMiB": 530.5,
+      "browserPssMiB": 419.2,
+      "otherPssMiB": 111.2,
+      "importMs": 223.5,
+      "launchMs": 269.2,
+      "workMs": 4136.7,
+      "closeMs": 54.1
+    }
+  ]
+}

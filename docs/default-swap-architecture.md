@@ -181,6 +181,14 @@ Two setups have no usable helper:
 
 There, the entry points that replace Playwright (`compat`, `bloodwright-core/test`, `bloodwright test`, and Python's `sync_api` and `async_api`) run the shell without its sandbox and print a warning. A page that exploits a browser bug could then reach everything the user's account can, which is already the case in Playwright. The CLI, MCP and direct APIs keep the sandbox: they use full Chrome, or fail with a message that says why. So does `chromiumSandbox: true`.
 
+The unchanged GitHub image, on another machine, with `compat`. Raw rows are in `benchmarks/default-swap/results/ubuntu-24.04-github-image.json`.
+
+| Case | Stock default | `compat` before (full Chrome) | `compat` now (shell, no sandbox) |
+|---|---:|---:|---:|
+| 1 process, 1 iteration | 624 ms, 301 MiB | 763 ms, 391 MiB | 549 ms, 265 MiB |
+| 4 processes, 1 iteration | 1,206 ms, 719 MiB | 1,508 ms, 867 MiB | 970 ms, 620 MiB |
+| 1 process, 50 iterations | 4,070 ms, 424 MiB | 4,725 ms, 531 MiB | 3,952 ms, 406 MiB |
+
 ## Reproduce
 
 ```sh
