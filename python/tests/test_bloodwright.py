@@ -20,7 +20,7 @@ from bloodwright.cdp import _WebSocket, _websocket_url
 from bloodwright.launcher import (
     _spawn, _stderr_endpoint, discover_browser, launch_args, launch_browser, pipe_launch_options,
 )
-from bloodwright.linux_sandbox import sandbox_launch
+from bloodwright.linux_sandbox import sandbox_failed, sandbox_launch
 from bloodwright.sync_api import sync_playwright
 
 
@@ -248,16 +248,13 @@ class LauncherTests(unittest.TestCase):
             ({"_needs_approval": True, "_find_helper": "/helper"}, helper, on),
             ({"_needs_approval": True, "_approved": True}, on, on),
             ({"_needs_approval": True}, off, on),
-            ({"_needs_approval": True, "_reports_no_sandbox": True}, off, off),
-            ({"_needs_approval": True, "_reports_no_sandbox": True, "_find_helper": "/helper"}, helper, helper),
             ({"_limited": True, "_can_create_namespace": True}, on, on),
             ({"_limited": True, "_can_create_namespace": False}, off, off),
             ({"_limited": True, "_can_create_namespace": False, "_can_run_helper": True}, off, on),
-            ({"_limited": True, "_can_create_namespace": None, "_reports_no_sandbox": True}, off, off),
             ({"_limited": True, "_can_create_namespace": None}, on, on),
         ]
         defaults = {"_needs_approval": False, "_find_helper": None, "_approved": False, "_limited": False,
-                    "_can_create_namespace": True, "_can_run_helper": False, "_reports_no_sandbox": False}
+                    "_can_create_namespace": True, "_can_run_helper": False}
         for system, downloaded, installed in cases:
             with (self.subTest(system=system), warnings.catch_warnings(), patch("os.geteuid", return_value=1000),
                   patch.multiple("bloodwright.linux_sandbox",
@@ -271,6 +268,14 @@ class LauncherTests(unittest.TestCase):
                         with self.assertRaisesRegex(RuntimeError, "blocks the browser's sandbox"):
                             sandbox_launch(shell, **options)
                 self.assertEqual(sandbox_launch(shell, chromium_sandbox=False), off)
+        with (patch("os.geteuid", return_value=1000), warnings.catch_warnings(),
+              patch.multiple("bloodwright.linux_sandbox", _failed=set(), _reports_no_sandbox=Mock(return_value=True),
+                             **{name: Mock(return_value=value) for name, value in defaults.items()})):
+            warnings.simplefilter("ignore")
+            self.assertEqual(sandbox_launch("/usr/bin/chromium"), on)
+            self.assertFalse(sandbox_failed("/usr/bin/chromium", ["--no-sandbox"], None))
+            self.assertTrue(sandbox_failed("/usr/bin/chromium", None, None))
+            self.assertEqual(sandbox_launch("/usr/bin/chromium"), off)
         with patch("os.geteuid", return_value=0), warnings.catch_warnings():
             warnings.simplefilter("ignore")
             self.assertEqual(sandbox_launch("/usr/bin/google-chrome"), off)

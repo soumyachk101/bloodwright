@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from ._compat import hide_default_context, playwright_api
 from .launcher import BrowserProcess, Engine, discover_browser, launch_browser, opens_page, pipe_launch_options
+from .linux_sandbox import sandbox_failed
 
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, Playwright
@@ -51,14 +52,25 @@ class _PlaywrightContext:
             executable_path, engine = discover_browser(engine=engine, executable_path=executable_path, env=env,
                                                        headless=headless)
             # A page opened by `args` lives in the default context, which only CDP attachment exposes.
-            if engine == "chromium" and not opens_page(args):
-                return native(**pipe_launch_options(
-                    executable_path, headless=headless, args=args, low_memory=low_memory, autoplay=autoplay,
-                    mute_audio=mute_audio, env=env, timeout=timeout, slow_mo=slow_mo))
-            local = launch_browser(engine=engine, executable_path=executable_path, headless=headless,
-                                   args=args, low_memory=low_memory, autoplay=autoplay,
-                                   mute_audio=mute_audio, env=env, timeout=timeout,
-                                   _replaces_playwright=True)
+            use_pipe = engine == "chromium" and not opens_page(args)
+
+            def start():
+                if use_pipe:
+                    return native(**pipe_launch_options(
+                        executable_path, headless=headless, args=args, low_memory=low_memory, autoplay=autoplay,
+                        mute_audio=mute_audio, env=env, timeout=timeout, slow_mo=slow_mo))
+                return launch_browser(
+                    engine=engine, executable_path=executable_path, headless=headless, args=args, low_memory=low_memory,
+                    autoplay=autoplay, mute_audio=mute_audio, env=env, timeout=timeout, _replaces_playwright=True)
+
+            try:
+                local = start()
+            except Exception:
+                if engine != "chromium" or not sandbox_failed(executable_path, args, env):
+                    raise
+                local = start()
+            if use_pipe:
+                return local
             self._browsers.add(local)
             try:
                 browser = connect(local.endpoint, timeout=timeout, slow_mo=slow_mo, headers=headers)

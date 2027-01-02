@@ -1,7 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, sep } from 'node:path';
+import { basename, join, sep } from 'node:path';
 import { playwrightCache } from './playwright-cache.js';
 
 const helpers = [
@@ -41,20 +42,33 @@ const canCreateNamespace = memoize(() => {
   return status === 1 && !(needsApproval() && !confined(read('/proc/self/attr/current'))) ? false : undefined;
 });
 
-const browserName = /^(?:google-chrome|chrom|microsoft-edge|msedge|brave)/;
+/** Browsers that exited because they could not start their sandbox. */
+const failed = new Set();
 
-/** Asks the browser itself, for when nothing cheaper can tell. Other programs, such as a user's own script, are not started twice. */
-const reportsNoSandbox = memoize(executablePath => {
-  if (!browserName.test(basename(executablePath))) return false;
-  const profile = mkdtempSync(join(tmpdir(), 'bloodwright-sandbox-'));
+/** Starts the browser alone to read why it exits. Its helpers can outlive it and hold its stderr open. */
+async function reportsNoSandbox(executablePath, env) {
+  const profile = await mkdtemp(join(tmpdir(), 'bloodwright-sandbox-'));
+  const child = spawn(executablePath, ['--headless', '--disable-gpu', '--user-data-dir=' + profile, '--dump-dom', 'about:blank'],
+    { stdio: ['ignore', 'ignore', 'pipe'], detached: true, env: { ...process.env, ...env } });
+  let timer;
   try {
-    const { stderr } = spawnSync(executablePath, ['--headless', '--disable-gpu', '--user-data-dir=' + profile, '--dump-dom', 'about:blank'],
-      { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 5_000, killSignal: 'SIGKILL' });
-    return /No usable sandbox|credentials\.cc.*Permission denied/.test(stderr ?? '');
+    return await new Promise(resolve => {
+      let output = '';
+      timer = setTimeout(resolve, 5_000, false);
+      child.stderr.setEncoding('utf8').on('data', chunk => {
+        output += chunk;
+        if (/No usable sandbox|credentials\.cc.*Permission denied/.test(output)) resolve(true);
+      });
+      child.once('error', () => resolve(false));
+      child.once('close', () => resolve(false));
+    });
   } finally {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    clearTimeout(timer);
+    child.stderr.destroy();
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* Everything it started has exited. */ }
+    await rm(profile, { recursive: true, force: true, maxRetries: 5 });
   }
-});
+}
 
 export function canRunHelper(status = read('/proc/self/status')) {
   const bounding = /^CapBnd:\s*([0-9a-f]+)$/mi.exec(status)?.[1];
@@ -79,17 +93,11 @@ function findHelper({ env, args = [] }) {
   return canRunHelper() && !args.includes('--disable-setuid-sandbox') ? candidates.find(isHelper) : undefined;
 }
 
-/** Google Chrome's command is a script next to the program that has the profile. */
-function program(executablePath) {
-  const sibling = join(dirname(realpathSync(executablePath)), 'chrome');
-  return existsSync(sibling) ? sibling : executablePath;
-}
-
 /** Whether AppArmor has a profile for this browser, which is how an administrator lets it create namespaces. The kernel picks the profile when a program starts. */
 const approved = memoize(executablePath => {
   let label = '';
   try {
-    const child = spawn(program(executablePath), ['--version'], { stdio: 'ignore' });
+    const child = spawn(executablePath, ['--version'], { stdio: 'ignore' });
     child.on('error', () => {});
     if (child.pid) {
       label = read(`/proc/${child.pid}/attr/current`);
@@ -116,21 +124,15 @@ function inspect(executablePath, options) {
   if (process.platform !== 'linux' || !keepsSandbox(options)) return {};
   if (process.geteuid() === 0) return { blocked: rootHelp };
   const downloaded = isDownloaded(executablePath, { ...process.env, ...options.env });
-  if (limited()) {
-    const possible = canCreateNamespace();
-    if (possible !== true) {
-      const helper = downloaded ? findHelper(options) : undefined;
-      if (helper) return { helper };
-      // An installed browser may have a helper of its own, or a profile that lets it create namespaces.
-      if (possible === false && (downloaded || !canRunHelper()) || reportsNoSandbox(executablePath)) return { blocked: limitedHelp };
-      return {};
-    }
+  if (failed.has(executablePath) || limited() && canCreateNamespace() === false && (downloaded || !canRunHelper())) {
+    const helper = findHelper(options);
+    return helper ? { helper } : { blocked: limitedHelp };
   }
-  if (!needsApproval()) return {};
+  // An installed browser may have a helper of its own, or a profile that lets it create namespaces: `startBrowser` finds out.
+  if (!downloaded || !needsApproval()) return {};
   const helper = findHelper(options);
-  if (downloaded && helper) return { helper };
-  if (approved(executablePath) || !downloaded && !reportsNoSandbox(executablePath)) return {};
-  return helper ? { helper } : { blocked: approvalHelp };
+  if (helper) return { helper };
+  return approved(executablePath) ? {} : { blocked: approvalHelp };
 }
 
 const optOut = 'or set `chromiumSandbox: false` if you trust every page you open.';
@@ -141,9 +143,11 @@ const approvalHelp = 'This system blocks the browser\'s sandbox. Install Google 
 /** Set by the entry points that replace Playwright, which has no sandbox by default: they give it up where it cannot start. */
 export const sandboxOptional = Symbol('sandboxOptional');
 
+const mayGiveUp = options => options[sandboxOptional] && options.chromiumSandbox === undefined;
+
 /** Why this browser would exit at launch without the sandbox that the caller wants to keep, and what to do. */
 export function sandboxBlocked(executablePath, options) {
-  if (options[sandboxOptional] && options.chromiumSandbox === undefined) return undefined;
+  if (mayGiveUp(options)) return undefined;
   return inspect(executablePath, options).blocked;
 }
 
@@ -170,4 +174,17 @@ export function sandboxLaunch(executablePath, options) {
   if (!blocked || sandboxBlocked(executablePath, options)) return { options, args: [], env: {} };
   announce();
   return { options: { ...options, chromiumSandbox: false }, args: [], env: {} };
+}
+
+/** Calls `start`, and once more when the browser exited because of its sandbox and the caller can do without. */
+export async function startBrowser({ executablePath, engine }, options, start) {
+  try {
+    return await start();
+  } catch (error) {
+    if (process.platform !== 'linux' || engine !== 'chromium' || !mayGiveUp(options) || !keepsSandbox(options)) throw error;
+    const { helper, blocked } = inspect(executablePath, options);
+    if (helper || blocked || !await reportsNoSandbox(executablePath, options.env)) throw error;
+    failed.add(executablePath);
+    return start();
+  }
 }

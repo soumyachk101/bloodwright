@@ -72,6 +72,7 @@ jobs:
   javascript:
     name: JavaScript / TypeScript
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: packages/bloodwright

@@ -1,12 +1,14 @@
 """Chrome's sandbox on Linux systems that block user namespaces. Mirrors packages/bloodwright/linux-sandbox.js."""
 import os
 import re
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
 import warnings
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
 
@@ -56,20 +58,30 @@ def _can_create_namespace() -> bool | None:
     return False if status == 1 and not inconclusive else None
 
 
-@lru_cache(maxsize=None)
-def _reports_no_sandbox(executable_path: str) -> bool:
-    """Asks the browser itself, for when nothing cheaper can tell. Other programs, such as a user's own script, are not
-    started twice."""
-    if not re.match(r"google-chrome|chrom|microsoft-edge|msedge|brave", os.path.basename(executable_path)):
-        return False
-    with tempfile.TemporaryDirectory(prefix="bloodwright-sandbox-", ignore_cleanup_errors=True) as profile:
+# Browsers that exited because they could not start their sandbox.
+_failed: set[str] = set()
+
+
+def _reports_no_sandbox(executable_path: str, env: Mapping[str, str]) -> bool:
+    """Starts the browser alone to read why it exits. Its helpers can outlive it, so its output goes to a file."""
+    with (tempfile.TemporaryDirectory(prefix="bloodwright-sandbox-", ignore_cleanup_errors=True) as profile,
+          tempfile.TemporaryFile() as output):
         try:
-            result = subprocess.run(
+            process = subprocess.Popen(
                 [executable_path, "--headless", "--disable-gpu", f"--user-data-dir={profile}", "--dump-dom", "about:blank"],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=5)
-        except (OSError, subprocess.TimeoutExpired):
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=output, env=env, start_new_session=True)
+        except OSError:
             return False
-    return re.search(rb"No usable sandbox|credentials\.cc.*Permission denied", result.stderr) is not None
+        try:
+            process.wait(5)
+        except subprocess.TimeoutExpired:
+            pass
+        finally:
+            with suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+        output.seek(0)
+        return re.search(rb"No usable sandbox|credentials\.cc.*Permission denied", output.read()) is not None
 
 
 def _can_run_helper() -> bool:
@@ -98,11 +110,8 @@ def _find_helper(env: Mapping[str, str], args: Sequence[str]) -> str | None:
 @lru_cache(maxsize=None)
 def _approved(executable_path: str) -> bool:
     """Whether AppArmor has a profile for this browser. The kernel picks the profile when a program starts."""
-    # Google Chrome's command is a script next to the program that has the profile.
-    sibling = Path(executable_path).resolve().with_name("chrome")
-    program = str(sibling) if sibling.exists() else executable_path
     try:
-        process = subprocess.Popen([program, "--version"], stdin=subprocess.DEVNULL,
+        process = subprocess.Popen([executable_path, "--version"], stdin=subprocess.DEVNULL,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return False
@@ -164,21 +173,17 @@ def _inspect(executable_path: str, args: Sequence[str], env: Mapping[str, str]) 
     # Other browsers may be wrapper scripts or have an AppArmor profile of their own.
     downloaded = (os.path.basename(executable_path) == "chrome-headless-shell"
                   or cache is not None and cache in Path(executable_path).parents)
-    if _limited() and (possible := _can_create_namespace()) is not True:
-        if downloaded and (helper := _find_helper(env, args)):
-            return helper, None
-        # An installed browser may have a helper of its own, or a profile that lets it create namespaces.
-        if possible is False and (downloaded or not _can_run_helper()) or _reports_no_sandbox(executable_path):
-            return None, _LIMITED_HELP
+    blocked = _limited() and _can_create_namespace() is False and (downloaded or not _can_run_helper())
+    if blocked or executable_path in _failed:
+        helper = _find_helper(env, args)
+        return helper, None if helper else _LIMITED_HELP
+    # An installed browser may have a helper of its own, or a profile that lets it create namespaces.
+    # `sandbox_failed` finds out when the launch fails.
+    if not downloaded or not _needs_approval():
         return None, None
-    if not _needs_approval():
-        return None, None
-    helper = _find_helper(env, args)
-    if downloaded and helper:
+    if helper := _find_helper(env, args):
         return helper, None
-    if _approved(executable_path) or not downloaded and not _reports_no_sandbox(executable_path):
-        return None, None
-    return helper, None if helper else _APPROVAL_HELP
+    return None, None if _approved(executable_path) else _APPROVAL_HELP
 
 
 def sandbox_launch(
@@ -202,6 +207,17 @@ def sandbox_launch(
         raise RuntimeError(blocked)
     _warn()
     return False, [], {}
+
+
+def sandbox_failed(executable_path: str, args: Sequence[str] | None, env: Mapping[str, str] | None) -> bool:
+    """Whether a launch failed because of the sandbox. If so, the next `sandbox_launch` of this browser knows."""
+    search_env = {**os.environ, **(env or {})}
+    if (not sys.platform.startswith("linux") or "--no-sandbox" in (args or ())
+            or _inspect(executable_path, args or (), search_env) != (None, None)
+            or not _reports_no_sandbox(executable_path, search_env)):
+        return False
+    _failed.add(executable_path)
+    return True
 
 
 @lru_cache(maxsize=None)

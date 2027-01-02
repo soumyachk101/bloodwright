@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from ._compat import hide_default_context, playwright_api
 from .launcher import BrowserProcess, Engine, discover_browser, launch_browser, opens_page, pipe_launch_options
+from .linux_sandbox import sandbox_failed
 
 if TYPE_CHECKING:
     from playwright.async_api import Browser, Playwright
@@ -72,14 +73,25 @@ class _PlaywrightContext:
             executable_path, engine = discover_browser(engine=engine, executable_path=executable_path, env=env,
                                                        headless=headless)
             # A page opened by `args` lives in the default context, which only CDP attachment exposes.
-            if engine == "chromium" and not opens_page(args):
-                return await native(**pipe_launch_options(
-                    executable_path, headless=headless, args=args, low_memory=low_memory, autoplay=autoplay,
-                    mute_audio=mute_audio, env=env, timeout=timeout, slow_mo=slow_mo))
-            local = await _start_browser(engine=engine, executable_path=executable_path, headless=headless,
-                                         args=args, low_memory=low_memory, autoplay=autoplay,
-                                         mute_audio=mute_audio, env=env, timeout=timeout,
-                                         _replaces_playwright=True)
+            use_pipe = engine == "chromium" and not opens_page(args)
+
+            async def start():
+                if use_pipe:
+                    return await native(**pipe_launch_options(
+                        executable_path, headless=headless, args=args, low_memory=low_memory, autoplay=autoplay,
+                        mute_audio=mute_audio, env=env, timeout=timeout, slow_mo=slow_mo))
+                return await _start_browser(
+                    engine=engine, executable_path=executable_path, headless=headless, args=args, low_memory=low_memory,
+                    autoplay=autoplay, mute_audio=mute_audio, env=env, timeout=timeout, _replaces_playwright=True)
+
+            try:
+                local = await start()
+            except Exception:
+                if engine != "chromium" or not await asyncio.to_thread(sandbox_failed, executable_path, args, env):
+                    raise
+                local = await start()
+            if use_pipe:
+                return local
             self._browsers.add(local)
             try:
                 browser = await connect(local.endpoint, timeout=timeout, slow_mo=slow_mo, headers=headers)

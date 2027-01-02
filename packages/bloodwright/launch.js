@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { sandboxLaunch, sandboxOptional } from './linux-sandbox.js';
+import { sandboxLaunch, sandboxOptional, startBrowser } from './linux-sandbox.js';
 import { browserEnvironment, discoverBrowser, launchArgs, launchBrowser, operationTimeout, opensPage } from './launcher.js';
 
 const supportedOptions = new Set([
@@ -94,8 +94,10 @@ export async function launch(browserType, options = {}, { replacesPlaywright = f
   // A startup page needs the browser's default context, which only CDP attachment exposes.
   const startupPage = opensPage(args) || ignoreDefaultArgs === true
     || (Array.isArray(ignoreDefaultArgs) && ignoreDefaultArgs.includes('--no-startup-window'));
-  if (engine === 'chromium' && !startupPage) return browserType.launch(pipeOptions(executablePath, options));
-  const local = await launchBrowser({ ...options, executablePath, engine });
+  if (engine === 'chromium' && !startupPage) {
+    return startBrowser({ executablePath, engine }, options, () => browserType.launch(pipeOptions(executablePath, options)));
+  }
+  const local = await startBrowser({ executablePath, engine }, options, () => launchBrowser({ ...options, executablePath, engine }));
   try {
     const browser = await connect(local.endpoint);
     // A startup page lives in the default context, so it has to stay reachable.

@@ -123,6 +123,27 @@ test('compat turns a blocked sandbox off with one warning, unless the caller req
   assert.doesNotMatch(required.stderr, warning);
 });
 
+test('a blocked sandbox of an installed browser is turned off, even if the browser leaves a helper behind', blockedOptions, async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'bloodwright-sandbox-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const wrapper = join(directory, 'chrome');
+  const install = before => writeFileSync(wrapper, `#!/bin/sh\n${before}\nexec '${shell}' "$@"\n`, { mode: 0o755 });
+  install('');
+  const compat = await run(['--input-type=module', '-e', `import { chromium } from '${new URL('../compat.js', import.meta.url)}';
+    await (await chromium.launch({ executablePath: '${wrapper}' })).close();
+    console.log('ran');`]);
+  assert.equal(compat.stdout, 'ran\n', compat.stderr);
+  assert.equal(compat.stderr.match(warning)?.length, 1);
+  writeFileSync(join(directory, 'a.test.mjs'), `import { test } from '${new URL('../runner.js', import.meta.url)}';
+    test('a', async ({ page }) => { await page.setContent('<p>ran</p>'); });`);
+  install('sleep 60 >&2 &');
+  const started = performance.now();
+  const suite = await run([fileURLToPath(new URL('../cli.js', import.meta.url)), 'test', '--executable-path', wrapper], directory);
+  assert.match(suite.stdout, /1 passed/, suite.stderr);
+  assert.equal((suite.stdout + suite.stderr).match(warning)?.length, 1);
+  assert.ok(performance.now() - started < 20_000);
+});
+
 test('direct launches keep a blocked sandbox and say how to go on', blockedOptions, async () => {
   const direct = await run(['--input-type=module', '-e', `import { launchDirect } from '${new URL('../direct.js', import.meta.url)}';
     await launchDirect({ executablePath: '${shell}' });`]);
