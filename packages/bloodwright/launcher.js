@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { sandboxBlocked, sandboxHelp, sandboxLaunch, sandboxOptional } from './linux-sandbox.js';
+import { sandboxBlocked, sandboxLaunch, sandboxOptional } from './linux-sandbox.js';
 import { findHeadlessShell } from './playwright-cache.js';
 import { loadPeer } from './playwright-peer.js';
 
@@ -435,7 +435,7 @@ async function launchLocal(options, pipeTransport, signal) {
     signal?.throwIfAborted();
     // The pipe lets Chromium exit when its parent goes away.
     const lifecyclePipe = browser.engine === 'chromium' && !pipeTransport;
-    const sandbox = sandboxLaunch(browser.executablePath, options);
+    const sandbox = browser.engine === 'chromium' ? sandboxLaunch(browser.executablePath, options) : { options, args: [], env: {} };
     const flags = [...sandbox.args, ...launchArgs(browser.engine, profile, sandbox.options, pipeTransport)];
     // Blood Browser's own `about:blank` does not count; only a page the caller asked for does.
     startupPage = browser.engine === 'chromium' ? !flags.includes('--no-startup-window') : opensPage(options.args);
@@ -525,7 +525,8 @@ async function launchLocal(options, pipeTransport, signal) {
       }
     })();
   }
-  const exitHelp = browser.engine === 'chromium' && sandboxBlocked(browser.executablePath, options) ? '. ' + sandboxHelp : '';
+  const blocked = browser.engine === 'chromium' ? sandboxBlocked(browser.executablePath, options) : undefined;
+  const exitHelp = blocked ? '. ' + blocked : '';
   const deadline = timeout ? performance.now() + timeout : Infinity;
   try {
     if (pipeTransport) {

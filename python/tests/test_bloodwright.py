@@ -237,28 +237,45 @@ class LauncherTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     discover_browser(env=env, **options)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux sandbox")
     def test_sandbox_is_only_given_up_where_it_cannot_start(self):
         shell = "/fixture/chrome-headless-shell"
+        helper = (True, ["--disable-namespace-sandbox"], {"CHROME_DEVEL_SANDBOX": "/helper"})
+        on, off = (True, [], {}), (False, [], {})
+        # What the system does, then what the downloaded shell and an installed browser need.
         cases = [
-            (False, None, False, (True, [], {})),
-            (True, "/helper", False, (True, ["--disable-namespace-sandbox"], {"CHROME_DEVEL_SANDBOX": "/helper"})),
-            (True, None, True, (True, [], {})),
-            (True, None, False, (False, [], {})),
+            ({}, on, on),
+            ({"_needs_approval": True, "_find_helper": "/helper"}, helper, on),
+            ({"_needs_approval": True, "_approved": True}, on, on),
+            ({"_needs_approval": True}, off, on),
+            ({"_needs_approval": True, "_reports_no_sandbox": True}, off, off),
+            ({"_needs_approval": True, "_reports_no_sandbox": True, "_find_helper": "/helper"}, helper, helper),
+            ({"_limited": True, "_can_create_namespace": True}, on, on),
+            ({"_limited": True, "_can_create_namespace": False}, off, off),
+            ({"_limited": True, "_can_create_namespace": False, "_can_run_helper": True}, off, on),
+            ({"_limited": True, "_can_create_namespace": None, "_reports_no_sandbox": True}, off, off),
+            ({"_limited": True, "_can_create_namespace": None}, on, on),
         ]
-        for restricted, helper, approved, expected in cases:
-            with (self.subTest(expected=expected), warnings.catch_warnings(),
-                  patch("bloodwright.linux_sandbox._restricted", return_value=restricted),
-                  patch("bloodwright.linux_sandbox._find_helper", return_value=helper),
-                  patch("bloodwright.linux_sandbox._approved", return_value=approved)):
+        defaults = {"_needs_approval": False, "_find_helper": None, "_approved": False, "_limited": False,
+                    "_can_create_namespace": True, "_can_run_helper": False, "_reports_no_sandbox": False}
+        for system, downloaded, installed in cases:
+            with (self.subTest(system=system), warnings.catch_warnings(), patch("os.geteuid", return_value=1000),
+                  patch.multiple("bloodwright.linux_sandbox",
+                                 **{name: Mock(return_value=value) for name, value in {**defaults, **system}.items()})):
                 warnings.simplefilter("ignore")
-                self.assertEqual(sandbox_launch(shell), expected)
-                self.assertEqual(sandbox_launch("/usr/bin/google-chrome"), (True, [], {}))
-                self.assertEqual(pipe_launch_options(shell)["chromium_sandbox"], expected[0])
-                if not expected[0]:
+                self.assertEqual(sandbox_launch(shell), downloaded)
+                self.assertEqual(sandbox_launch("/usr/bin/google-chrome"), installed)
+                self.assertEqual(pipe_launch_options(shell)["chromium_sandbox"], downloaded[0])
+                if downloaded == off:
                     for options in ({"optional": False}, {"chromium_sandbox": True}):
                         with self.assertRaisesRegex(RuntimeError, "blocks the browser's sandbox"):
                             sandbox_launch(shell, **options)
-                self.assertEqual(sandbox_launch(shell, chromium_sandbox=False), (False, [], {}))
+                self.assertEqual(sandbox_launch(shell, chromium_sandbox=False), off)
+        with patch("os.geteuid", return_value=0), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            self.assertEqual(sandbox_launch("/usr/bin/google-chrome"), off)
+            with self.assertRaisesRegex(RuntimeError, "does not work as root"):
+                sandbox_launch("/usr/bin/google-chrome", chromium_sandbox=True)
 
     def test_playwright_automation_switches(self):
         headless = launch_args("chromium", "/tmp/profile")

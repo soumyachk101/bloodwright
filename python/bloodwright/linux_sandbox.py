@@ -4,6 +4,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 import warnings
 from collections.abc import Mapping, Sequence
 from functools import lru_cache
@@ -24,12 +25,51 @@ def _read(path: str) -> str:
         return ""
 
 
-def _restricted() -> bool:
-    return sys.platform.startswith("linux") and (
-        _read("/proc/sys/kernel/apparmor_restrict_unprivileged_userns") == "1"
-        or _read("/proc/sys/kernel/unprivileged_userns_clone") == "0"
-        or _read("/proc/sys/user/max_user_namespaces") == "0"
-    )
+def _needs_approval() -> bool:
+    """Whether this is Ubuntu, which lets only approved programs create the user namespaces that Chrome's sandbox prefers."""
+    return _read("/proc/sys/kernel/apparmor_restrict_unprivileged_userns") == "1"
+
+
+def _confined(label: str) -> bool:
+    return label not in ("", "unconfined")
+
+
+def _limited() -> bool:
+    """Whether this process has limits that a browser inherits and that can block user namespaces, as most containers do."""
+    return (re.search(r"^Seccomp:\s*0$", _read("/proc/self/status"), re.MULTILINE) is None
+            or _confined(_read("/proc/self/attr/current"))
+            or _read("/proc/sys/kernel/unprivileged_userns_clone") == "0"
+            or _read("/proc/sys/user/max_user_namespaces") == "0")
+
+
+@lru_cache(maxsize=None)
+def _can_create_namespace() -> bool | None:
+    """Tries to create a user namespace. `None` when that says nothing about the browser."""
+    try:
+        status = subprocess.run(["unshare", "-U", "true"], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    except OSError:
+        return None
+    if status == 0:
+        return True
+    inconclusive = _needs_approval() and not _confined(_read("/proc/self/attr/current"))
+    return False if status == 1 and not inconclusive else None
+
+
+@lru_cache(maxsize=None)
+def _reports_no_sandbox(executable_path: str) -> bool:
+    """Asks the browser itself, for when nothing cheaper can tell. Other programs, such as a user's own script, are not
+    started twice."""
+    if not re.match(r"google-chrome|chrom|microsoft-edge|msedge|brave", os.path.basename(executable_path)):
+        return False
+    with tempfile.TemporaryDirectory(prefix="bloodwright-sandbox-", ignore_cleanup_errors=True) as profile:
+        try:
+            result = subprocess.run(
+                [executable_path, "--headless", "--disable-gpu", f"--user-data-dir={profile}", "--dump-dom", "about:blank"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    return re.search(rb"No usable sandbox|credentials\.cc.*Permission denied", result.stderr) is not None
 
 
 def _can_run_helper() -> bool:
@@ -49,22 +89,25 @@ def _is_helper(path: str) -> bool:
             and not info.st_mode & (stat.S_IWGRP | stat.S_IWOTH))
 
 
-def _find_helper(env: Mapping[str, str]) -> str | None:
+def _find_helper(env: Mapping[str, str], args: Sequence[str]) -> str | None:
     configured = env.get("CHROME_DEVEL_SANDBOX")
     candidates = _HELPERS if configured is None else (configured,)
-    return next(filter(_is_helper, candidates), None) if _can_run_helper() else None
+    return next(filter(_is_helper, candidates), None) if _can_run_helper() and "--disable-setuid-sandbox" not in args else None
 
 
 @lru_cache(maxsize=None)
 def _approved(executable_path: str) -> bool:
     """Whether AppArmor has a profile for this browser. The kernel picks the profile when a program starts."""
+    # Google Chrome's command is a script next to the program that has the profile.
+    sibling = Path(executable_path).resolve().with_name("chrome")
+    program = str(sibling) if sibling.exists() else executable_path
     try:
-        process = subprocess.Popen([executable_path, "--version"], stdin=subprocess.DEVNULL,
+        process = subprocess.Popen([program, "--version"], stdin=subprocess.DEVNULL,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return False
     try:
-        return _read(f"/proc/{process.pid}/attr/current") not in ("", "unconfined")
+        return _confined(_read(f"/proc/{process.pid}/attr/current"))
     finally:
         process.kill()
         process.wait()
@@ -103,6 +146,41 @@ def find_headless_shell(env: Mapping[str, str]) -> str | None:
     return None
 
 
+_OPT_OUT = 'or pass args=["--no-sandbox"] if you trust every page you open.'
+_ROOT_HELP = f"The browser's sandbox does not work as root. Run as another user, {_OPT_OUT}"
+_LIMITED_HELP = ("This container or system blocks the browser's sandbox. Allow user namespaces, for example with a "
+                 f"Docker seccomp profile, {_OPT_OUT}")
+_APPROVAL_HELP = ("This system blocks the browser's sandbox. Install Google Chrome, whose sandbox helper Bloodwright can "
+                  f"use, {_OPT_OUT}")
+
+
+def _inspect(executable_path: str, args: Sequence[str], env: Mapping[str, str]) -> tuple[str | None, str | None]:
+    """The helper that the sandbox needs, if any, and why the sandbox cannot start, if so. It never starts as root."""
+    if not sys.platform.startswith("linux") or "--no-sandbox" in args:
+        return None, None
+    if os.geteuid() == 0:
+        return None, _ROOT_HELP
+    cache = playwright_cache(env)
+    # Other browsers may be wrapper scripts or have an AppArmor profile of their own.
+    downloaded = (os.path.basename(executable_path) == "chrome-headless-shell"
+                  or cache is not None and cache in Path(executable_path).parents)
+    if _limited() and (possible := _can_create_namespace()) is not True:
+        if downloaded and (helper := _find_helper(env, args)):
+            return helper, None
+        # An installed browser may have a helper of its own, or a profile that lets it create namespaces.
+        if possible is False and (downloaded or not _can_run_helper()) or _reports_no_sandbox(executable_path):
+            return None, _LIMITED_HELP
+        return None, None
+    if not _needs_approval():
+        return None, None
+    helper = _find_helper(env, args)
+    if downloaded and helper:
+        return helper, None
+    if _approved(executable_path) or not downloaded and not _reports_no_sandbox(executable_path):
+        return None, None
+    return helper, None if helper else _APPROVAL_HELP
+
+
 def sandbox_launch(
     executable_path: str, *, args: Sequence[str] | None = None, env: Mapping[str, str] | None = None,
     chromium_sandbox: bool | None = None, optional: bool = True,
@@ -114,27 +192,19 @@ def sandbox_launch(
     """
     if chromium_sandbox is False:
         return False, [], {}
-    search_env = {**os.environ, **(env or {})}
-    cache = playwright_cache(search_env)
-    # Other browsers may be wrapper scripts or have an AppArmor profile of their own.
-    downloaded = (os.path.basename(executable_path) == "chrome-headless-shell"
-                  or cache is not None and cache in Path(executable_path).parents)
-    opted_out = any(arg in ("--no-sandbox", "--disable-setuid-sandbox") for arg in args or ())
-    if opted_out or not downloaded or not _restricted():
-        return True, [], {}
-    if helper := _find_helper(search_env):
+    helper, blocked = _inspect(executable_path, args or (), {**os.environ, **(env or {})})
+    if helper:
         # Without the switch, Chrome tries a namespace first and exits when it is refused.
         return True, ["--disable-namespace-sandbox"], {"CHROME_DEVEL_SANDBOX": helper}
-    if _approved(executable_path):
+    if not blocked:
         return True, [], {}
     if not optional or chromium_sandbox:
-        raise RuntimeError("This system blocks the browser's sandbox. Install Google Chrome, whose sandbox helper "
-                           "Bloodwright can use, or pass args=[\"--no-sandbox\"] if you trust every page you open.")
+        raise RuntimeError(blocked)
     _warn()
     return False, [], {}
 
 
 @lru_cache(maxsize=None)
 def _warn() -> None:
-    warnings.warn("This system blocks the browser's sandbox, so the browser runs without it, as it does in Playwright. "
+    warnings.warn("The browser's sandbox cannot start here, so the browser runs without it, as it does in Playwright. "
                   "Only open pages you trust.", RuntimeWarning, stacklevel=4)

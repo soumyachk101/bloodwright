@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { launchDirectSession } from '../direct-session.js';
 import { processChildren } from '../../../benchmarks/memory.mjs';
-import { canRunHelper, sandboxLaunch } from '../linux-sandbox.js';
+import { canRunHelper, sandboxBlocked, sandboxLaunch } from '../linux-sandbox.js';
 import { findHeadlessShell } from '../playwright-cache.js';
 import { chromium } from '../runner.js';
 import { SessionManager } from '../session.js';
@@ -99,13 +99,12 @@ test('the headless shell keeps its sandbox where Linux blocks user namespaces', 
   }
 });
 
-const restricted = process.platform === 'linux'
-  && await readFile('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', 'utf8').then(value => value.trim() === '1', () => false);
 const noHelper = { ...process.env, CHROME_DEVEL_SANDBOX: '' };
 const run = (args, cwd) => promisify(execFile)(process.execPath, args, { cwd, env: noHelper, timeout: 90_000 })
   .catch(({ stdout, stderr }) => ({ stdout, stderr, failed: true }));
-const blockedOptions = { skip: !(shell && restricted) && 'Needs the restriction of Ubuntu 23.10+ and the headless shell', timeout: 120_000 };
-const warning = /this system blocks the browser's sandbox, so the browser runs without it/g;
+const blocked = shell && sandboxBlocked(shell, { env: noHelper });
+const blockedOptions = { skip: !blocked && 'Needs the headless shell and root, a container, or Ubuntu 23.10+', timeout: 120_000 };
+const warning = /the browser's sandbox cannot start here, so the browser runs without it/g;
 
 test('compat turns a blocked sandbox off with one warning, unless the caller requires it', blockedOptions, async () => {
   const script = options => `import { chromium } from '${new URL('../compat.js', import.meta.url)}';
@@ -128,7 +127,7 @@ test('direct launches keep a blocked sandbox and say how to go on', blockedOptio
   const direct = await run(['--input-type=module', '-e', `import { launchDirect } from '${new URL('../direct.js', import.meta.url)}';
     await launchDirect({ executablePath: '${shell}' });`]);
   assert.ok(direct.failed);
-  assert.match(direct.stderr, /This system blocks the browser's sandbox\. Install Google Chrome/);
+  assert.ok(direct.stderr.includes(blocked), direct.stderr);
 });
 
 test('bloodwright test turns a blocked sandbox off with one warning per run', blockedOptions, async t => {
