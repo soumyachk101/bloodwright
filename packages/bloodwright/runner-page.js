@@ -372,7 +372,7 @@ function whenModulesIdle(timeout) {
     && new Promise(resolve => requestIdleCallback(() => resolve(true), { timeout }));
 }
 
-async function inspect({ selectors, operation, value, remaining, previous, motionEv, readKey, position, frame, engineCount, force, scroll, roleRules, readElement, plainRoles, ariaRefState }, element) {
+async function inspect({ selectors, operation, value, remaining, previous, guard, motionEv, readKey, position, frame, engineCount, force, scroll, roleRules, readElement, plainRoles, ariaRefState }, element) {
   const normalize = text => String(text ?? '').replace(/\s+/g, ' ').trim();
   const match = (text, query, { rawRegex = false } = {}) => {
     if (query.pattern !== undefined) return new RegExp(query.pattern, query.flags).test(rawRegex ? text : normalize(text));
@@ -631,6 +631,14 @@ async function inspect({ selectors, operation, value, remaining, previous, motio
       },
       get(id) { return targets.get(id)?.deref(); },
     };
+  }
+  const clickGuard = Symbol.for('bloodwright.clickGuard');
+  if (previous?.guard) {
+    const current = globalThis[clickGuard];
+    // A click that replaced the document also removed its guard.
+    if (current?.id !== previous.guard) return { count: 1, point: previous.point };
+    current.remove();
+    return current.result ?? { count: 1, point: previous.point };
   }
   let nodes;
   if (previous) {
@@ -1183,6 +1191,29 @@ async function inspect({ selectors, operation, value, remaining, previous, motio
     }
     return true;
   };
+  // Checks the target when the press arrives, and keeps the click from the page when something else would get it.
+  const guardClick = () => {
+    globalThis[clickGuard]?.remove();
+    const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'];
+    const windows = [view, ...frameChain(el).map(host => host.ownerDocument.defaultView)];
+    const current = { id: Math.random().toString(36).slice(2) };
+    const listener = event => {
+      if (!event.isTrusted) return;
+      current.result ??= !el.isConnected ? { count: 0 }
+        : event.currentTarget === view ? hitTest({ x: event.clientX, y: event.clientY })
+          : blocked('element covered by <' + event.target.localName + '>');
+      if (current.result.point) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    current.remove = () => {
+      for (const win of windows) for (const type of types) win.removeEventListener(type, listener, true);
+      delete globalThis[clickGuard];
+    };
+    for (const win of windows) for (const type of types) win.addEventListener(type, listener, { capture: true, passive: false });
+    globalThis[clickGuard] = current;
+    return current.id;
+  };
   const finishStability = (stable, fast = false, recheckHover = false) => {
     if (!el.isConnected) return { count: 0 };
     if (!stable) return blocked('element position not stable');
@@ -1195,6 +1226,7 @@ async function inspect({ selectors, operation, value, remaining, previous, motio
     } else if (recheckHover && res.point && operation !== 'hover') {
       res.recheckHover = true;
     }
+    if (guard && res.point && !res.fastPipeline) res.guard = guardClick();
     return res;
   };
   const start = box();
@@ -3425,11 +3457,12 @@ export class Locator {
     if (![undefined, 'auto', 'none'].includes(scroll)) throw new Error('scroll: expected one of (auto|none)');
     const mask = modifiers === undefined ? this.#page.modifiers : modifierMask(modifiers);
     const deadline = hold && timeout ? performance.now() + timeout : Infinity;
+    const pipelined = !trial && !force && !touch && operation !== 'hover' && hold === 0 && (clickCount === 1 || clickCount === 2);
     const hit = await this.#retry(async remaining => {
       let started = false;
       const starting = this.#page.modulesStarted().then(() => { started = true; });
       starting.catch(() => {});
-      const state = await this.inspect(operation, value, { position, force, scroll, remaining: Number.isFinite(remaining) ? remaining : undefined });
+      const state = await this.inspect(operation, value, { position, force, scroll, guard: pipelined, remaining: Number.isFinite(remaining) ? remaining : undefined });
       // Scripts that ran after the inspection can have moved the element or added hover code, so check it again below.
       if (!started) {
         await starting;
@@ -3440,8 +3473,12 @@ export class Locator {
         await this.#page.mouse.move(state.point.x, state.point.y, { modifiers: mask });
         return state;
       }
-      if (state.fastPipeline && !trial && operation !== 'hover' && hold === 0 && (clickCount === 1 || clickCount === 2)) {
-        return state;
+      if (state.fastPipeline && pipelined) return state;
+      if (state.guard) {
+        await this.#page.mouse.click(state.point.x, state.point.y, { button, clickCount, fastPipeline: true, modifiers: mask });
+        // The click can close the page or the frame.
+        const result = await this.inspect(operation, value, { previous: state }).catch(() => state);
+        return result.point ? { ...result, clicked: true } : result;
       }
       if (trial && operation === 'hover') await this.evaluate(hideNextMouseMove, undefined, { timeout: Number.isFinite(remaining) ? Math.max(1, Math.ceil(remaining)) : 0 });
       await this.#page.mouse.move(state.point.x, state.point.y, { modifiers: mask });
@@ -3451,8 +3488,8 @@ export class Locator {
       });
       return operation === 'hover' && moved.count === 0 ? state : moved;
     }, timeout, step, !force);
-    const { point, fastPipeline } = hit;
-    if (!point || trial && !force || operation === 'hover') return;
+    const { point, fastPipeline, clicked } = hit;
+    if (!point || clicked || trial && !force || operation === 'hover') return;
     if (touch) {
       await this.#page.touch(point, mask);
       return;
