@@ -230,3 +230,19 @@ test('raw ws:// parser rejects non-minimal lengths, excessive fragment counts, a
     }
   }
 });
+
+test('rejects the commands that a closed page did not answer, and keeps those of other sessions', async () => {
+  let receive;
+  const client = new CDPClient({
+    listen: ({ message }) => { receive = value => message(JSON.stringify(value)); },
+    send() {}, sendBatch() {}, isOpen: () => true, close() {},
+  }, 5000);
+  const closed = /Target page, context or browser has been closed/;
+  const single = assert.rejects(client.send('Runtime.evaluate', {}, 'page'), closed);
+  const batch = assert.rejects(client.sendBatch([['Input.a', {}, 'page'], ['Input.b', {}, 'page']]), closed);
+  const other = client.send('Runtime.evaluate', {}, 'other');
+  receive({ method: 'Target.detachedFromTarget', params: { sessionId: 'page' } });
+  await Promise.all([single, batch]);
+  receive({ id: 4, result: { ok: true } });
+  assert.deepEqual(await other, { ok: true });
+});

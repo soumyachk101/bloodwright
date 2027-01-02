@@ -845,7 +845,7 @@ test('runner click checks two frames, pipelines a simple press, and rechecks aft
       await button.click({ delay: 1 });
       assert.equal(pipelined, false);
       await button.click({ clickCount: 2 });
-      assert.equal(pipelined, false);
+      assert.equal(pipelined, true);
       await page.setContent('<button style="position:absolute;left:150px;top:50px">Click</button>'
         + '<aside hidden style="position:fixed;inset:0" onmousedown="window.wrongTarget=true"></aside>');
       await page.evaluate(() => document.querySelector('button').addEventListener('mouseenter', () => {
@@ -857,6 +857,72 @@ test('runner click checks two frames, pipelines a simple press, and rechecks aft
   `);
   const { stdout } = await run(path, '--executable-path', executablePath);
   assert.match(stdout, /1 passed, 0 failed, 0 skipped/);
+});
+
+test('a click whose target is covered or moves as the mouse arrives tries again, without a click elsewhere', live, async t => {
+  const { path } = await spec(t, `
+    import assert from 'node:assert/strict';
+    import { once } from 'node:events';
+    import { createServer } from 'node:http';
+    import { test } from '@playwright/test';
+    const html = '<style>body{margin:0}button{position:absolute;left:150px;top:50px}</style><button>Go</button>'
+      + '<aside hidden style="position:fixed;inset:0"></aside>';
+    const arrange = move => {
+      const button = document.querySelector('button'), aside = document.querySelector('aside');
+      window.events = [];
+      for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) {
+        document.addEventListener(type, event => window.events.push(type + ' ' + event.target.localName));
+      }
+      button.addEventListener('mouseenter', () => {
+        if (move) button.style.top = '200px';
+        else { aside.hidden = false; setTimeout(() => { aside.hidden = true; }, 100); }
+      }, { once: true });
+    };
+    const pressed = ['pointerdown button', 'mousedown button', 'mouseup button', 'click button'];
+    for (const move of [false, true]) test(move ? 'moves' : 'covered', async ({ page }) => {
+      await page.setContent(html);
+      await page.evaluate(arrange, move);
+      await page.locator('button').click();
+      assert.deepEqual(await page.evaluate('events'), pressed);
+      await page.locator('button').dblclick();
+      assert.deepEqual(await page.evaluate('events.slice(4)'), [...pressed, ...pressed, 'dblclick button']);
+      // The checks of a click end with it.
+      await page.evaluate(() => { document.querySelector('aside').hidden = false; });
+      await page.mouse.click(10, 10);
+      assert.equal(await page.evaluate('events.at(-1)'), 'click aside');
+    });
+    test('in a frame', async ({ page }) => {
+      await page.setContent('<iframe style="width:400px;height:300px"></iframe>');
+      const frame = page.frames()[1];
+      await frame.setContent(html);
+      await frame.evaluate(arrange, true);
+      await frame.locator('button').click();
+      assert.deepEqual(await frame.evaluate('events'), pressed);
+    });
+    for (const method of ['click', 'dblclick']) test(method + ' on a link whose page does not answer', async ({ page }) => {
+      const server = createServer(() => {}).listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      try {
+        await page.setContent('<a href="http://127.0.0.1:' + server.address().port + '">Go</a>');
+        await page.locator('a')[method]({ timeout: 3000, noWaitAfter: true });
+      } finally {
+        server.closeAllConnections();
+        server.close();
+      }
+    });
+    test('page that the click replaces or closes', async ({ page }) => {
+      await page.setContent('<button onclick="document.open(); document.write(1); document.close()">Go</button>');
+      await page.locator('button').click();
+      assert.equal(await page.evaluate('document.body.textContent'), '1');
+      const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open('about:blank'); })]);
+      await popup.setContent('<button onclick="window.close()">Close</button>');
+      // As in Playwright, the page can be gone before Chrome answers the click.
+      const click = popup.locator('button').click({ timeout: 5000 }).catch(error => assert.match(error.message, /has been closed/));
+      await Promise.all([popup.waitForEvent('close'), click]);
+    });
+  `);
+  const { stdout } = await run(path, '--executable-path', executablePath);
+  assert.match(stdout, /6 passed, 0 failed, 0 skipped/);
 });
 
 test('runner bounds a delayed locator click by its own timeout and releases the mouse', live, async (t) => {
