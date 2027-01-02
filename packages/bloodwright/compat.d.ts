@@ -5,7 +5,7 @@ export * from 'playwright';
 export { CDPClient, connectDirect, launchDirect } from './direct.js';
 export type { ConnectOptions, LaunchOptions } from './direct.js';
 
-export type PlaywrightLaunchOptions = LaunchOptions & {
+export type PlaywrightLaunchOptions = Omit<LaunchOptions, 'profile'> & {
   slowMo?: number;
   headers?: Record<string, string>;
   proxy?: { server: string; bypass?: string; username?: string; password?: string };

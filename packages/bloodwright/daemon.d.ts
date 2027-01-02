@@ -1,9 +1,12 @@
+import type { BrowserPoolOptions } from './pool.js';
+
 export interface DaemonOptions {
   daemonDir?: string;
 }
 
 export interface DaemonStartOptions extends DaemonOptions {
   idleTimeoutMs?: number;
+  pool?: Omit<BrowserPoolOptions, 'profileDir'>;
 }
 
 export type DaemonStatus = { running: true; pid: number } | { running: false };
@@ -14,7 +17,7 @@ export function startDaemonServer(options?: DaemonStartOptions): Promise<{
   daemonDir: string;
   stop(): Promise<void>;
 }>;
-export function ensureDaemon(options?: DaemonStartOptions): Promise<Extract<DaemonStatus, { running: true }>>;
+export function ensureDaemon(options?: Omit<DaemonStartOptions, 'pool'>): Promise<Extract<DaemonStatus, { running: true }>>;
 export function sendDaemonRequest<Result = unknown>(
   method: string,
   params?: Record<string, unknown>,

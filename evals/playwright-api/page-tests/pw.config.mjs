@@ -1,0 +1,1 @@
+export default { testDir: './out', timeout: 8000, workers: 4, reporter: [['json', { outputFile: 'pw.json' }]], outputDir: '/tmp/pt', use: { headless: true, launchOptions: { executablePath: '/home/ubuntu/.local/bin/google-chrome' } } };

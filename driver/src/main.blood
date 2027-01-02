@@ -5,11 +5,20 @@ priv struct Version {
     @std.Json(rename: "Browser") priv browser: str
 }
 
+// The npm CLI sets BLOODWRIGHT_BLOOD_BROWSER, empty when there is none: the `blood-browser` npm puts on PATH
+// is a Node launcher that doesn't pass on the debugging pipe.
+priv fn discover_blood() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    let name = std.sys.Env.var("BLOODWRIGHT_BLOOD_BROWSER") ?? "blood-browser"
+    if name == "" { return .None }
+    std.sys.which(name, .BinaryOnly)
+}
+
 priv fn discover() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
     if std.sys.Env.var("BLOODWRIGHT_BROWSER_PATH") is .Some(browser) {
         return std.sys.which(browser, .BinaryOnly)
     }
-    for name in ["blood-browser", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "microsoft-edge", "brave-browser"] {
+    if discover_blood() is .Some(path) { return .Some(move path) }
+    for name in ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "microsoft-edge", "brave-browser"] {
         if std.sys.which(name, .BinaryOnly) is .Some(path) {
             return .Some(move path)
         }
@@ -125,16 +134,138 @@ priv fn print_line(line: str) -> u8 needs { std.sys.Stdio } {
     }
 }
 
+// The help in cli.js; a test there keeps the two the same.
+priv fn help_text() -> str {
+    std.text.join([
+        "Usage: bloodwright [global options] <command>",
+        "",
+        "  install                  download chrome-headless-shell, the default for headless runs",
+        "  open <url> [--engine auto|blood|chromium] [--headed] [--cdp-url <url>] [--profile <dir>] [--capture] [--block-media] [--max-tabs N]",
+        "  snapshot [--diff|-d] [--interactive|-i]",
+        "  batch '<json array>' [--snap|--snap-diff]",
+        "  click <target> [--force] fill <target> <value>   type <target> <text>",
+        "  press [target] <key>     hover <target>          select <target> <value>",
+        "  text [target]            eval <expression>       screenshot [path] [--full-page]",
+        "  resize <width> <height>  color-scheme light|dark",
+        "  back | forward | reload",
+        "  tabs | tab new [url] | tab switch <index> | tab close [index]",
+        "  wait <ms-or-selector>",
+        "  console [--clear]        network [--clear]       cookies [--all] [--clear]",
+        "  perf                     a11y                    memory",
+        "  heap-snapshot <path>     trace start | trace stop <path>",
+        "  run-trace start <path> [--include-input-values] [--no-redact] | run-trace stop",
+        "  status | sessions | close",
+        "  daemon start | stop | status",
+        "  pool status | warm [count] | reap | drain",
+        "  mcp [--engine auto|blood|chromium] [--headed] [--cdp-url <url>] [--warm] [--native|--no-native] [--profile <dir>]",
+        "       Native is the default when available and compatible with the requested flags.",
+        "  test [paths[:line[:column]]...] [--config|-c PATH] [--project NAME...] [--workers|-j N|PERCENT] [--grep|-g PATTERN] [--grep-invert|-G PATTERN] [--durations]",
+        "       [--browser NAME] [--executable-path PATH] [--headless|--headed] [--no-sandbox] [--share-browser|--no-share-browser] [--timeout MS] [--global-timeout MS]",
+        "       [--retries N] [--repeat-each N] [--max-failures N|-x] [--fail-on-flaky-tests] [--forbid-only] [--pass-with-no-tests] [--list] [--no-deps] [--reporter NAME|PATH,...] [--add-reporter NAME|PATH,...]",
+        "       [--fully-parallel] [--shard N/TOTAL] [--shuffle [SEED]] [--last-failed] [--last-failed-file PATH] [--test-list PATH] [--test-list-invert PATH]",
+        "       [--output DIR] [--quiet] [--update-snapshots|-u [MODE]] [--ignore-snapshots] [--trace MODE]",
+        "",
+        "Targets can be snapshot refs (@e1 or e1), CSS selectors, or text=... selectors.",
+        "Mutations also accept --snap or --snap-diff to include a snapshot.",
+        "Snapshot options: --interactive  --max-nodes N  --max-chars N  --selector CSS  --viewport-only",
+        "Other Playwright selectors require the optional playwright package and BLOODWRIGHT_DRIVER=playwright.",
+        "BLOODWRIGHT_DRIVER=direct|playwright picks the CLI/MCP driver (default: direct).",
+        " Tab indexes are zero-based.",
+        "Global options: --session, -s <name>  --json  --timeout <ms>  --daemon-dir <dir>",
+        "                --help, -h            --version, -v"
+    ], "\n")
+}
+
+priv struct NativeMcpArgs { warm: bool, engine: str, profile: Option<str> }
+
+priv fn parse_native_mcp(args: [str]) -> Result<Option<NativeMcpArgs>, str> {
+    if args.len() < 2u64 || args[0u64] != "mcp" { return .Ok(.None) }
+    let native = false
+    let warm = false
+    let engine = "auto"
+    let profile: Option<str> = .None
+    for word in args { if word == "--native" { native = true } }
+    if !native { return .Ok(.None) }
+    for word in args {
+        if word == "--no-native" { return .Err("Use either --native or --no-native, not both") }
+    }
+    let i = 1u64
+    while i < args.len() {
+        let arg = args[i].clone()
+        if arg == "--native" {
+            i = i + 1u64
+        } else if arg == "--warm" {
+            warm = true
+            i = i + 1u64
+        } else if arg == "--engine" {
+            if i + 1u64 >= args.len() {
+                return .Err("Missing value for --engine")
+            }
+            let next = args[i + 1u64].clone()
+            if next != "auto" && next != "blood" && next != "chromium" {
+                return .Err("Unsupported --engine for native MCP: $next (expected auto, blood, or chromium)")
+            }
+            engine = move next
+            i = i + 2u64
+        } else if arg.starts_with("--engine=") {
+            let next = arg[9u64..arg.len].clone()
+            if next != "auto" && next != "blood" && next != "chromium" {
+                return .Err("Unsupported --engine for native MCP: $next (expected auto, blood, or chromium)")
+            }
+            engine = move next
+            i = i + 1u64
+        } else if arg == "--profile" {
+            if i + 1u64 >= args.len() || args[i + 1u64] == "" || args[i + 1u64].starts_with("--") {
+                return .Err("Missing value for --profile")
+            }
+            profile = .Some(args[i + 1u64].clone())
+            i = i + 2u64
+        } else if arg.starts_with("--profile=") {
+            if arg.len == 10u64 { return .Err("Missing value for --profile") }
+            profile = .Some(arg[10u64..arg.len].clone())
+            i = i + 1u64
+        } else {
+            return .Err("Unsupported flag for native MCP: $arg")
+        }
+    }
+    .Ok(.Some(NativeMcpArgs { warm, engine: move engine, profile: move profile }))
+}
+
 pub fn main() -> u8
-    needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Clock, std.sys.Random }
+    needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Clock, std.sys.Random, std.sys.Poll }
 {
     let verb = std.sys.Env.arg(0) ?? "--help"
-    if verb == "--help" {
-        return print_line("Usage: bloodwright probe [--no-sandbox]")
+    if (verb == "--help" || verb == "-h") && std.sys.Env.arg(1) is .None {
+        return print_line(help_text())
+    }
+    let args: Vec<str> = Vec.new()
+    let i = 0u64
+    while std.sys.Env.arg(i) is .Some(arg) {
+        args.push(move arg)
+        i = i + 1u64
+    }
+    if verb == "driver" {
+        if args.len() != 2u64 || args[1u64] != "--native" {
+            std.sys.Stdio.eprintln("Usage: bloodwright driver --native")
+            return 2
+        }
+        return serve_protocol(false, "chromium", .None, true)
+    }
+    if verb == "mcp" && std.sys.Env.var("BLOODWRIGHT_NATIVE") == .Some("0") { return client(args) }
+    match parse_native_mcp(args.clone()) {
+        .Ok(.Some(opts)) => return serve(opts.warm, opts.engine, opts.profile)
+        .Ok(.None) => {}
+        .Err(message) => {
+            std.sys.Stdio.eprintln(message)
+            return 2
+        }
+    }
+    if verb != "probe" {
+        return client(args)
     }
     let flag = std.sys.Env.arg(1)
     let no_sandbox = (flag ?? "") == "--no-sandbox"
-    if verb != "probe" || (flag is .Some(_) && !no_sandbox) || std.sys.Env.arg(2) is .Some(_) {
+    if (flag is .Some(_) && !no_sandbox) || std.sys.Env.arg(2) is .Some(_) {
         std.sys.Stdio.eprintln("Usage: bloodwright probe [--no-sandbox]")
         return 2
     }
@@ -162,4 +293,19 @@ test "version endpoint requires a successful complete browser response" {
     assert version_response("HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n{\"Browser\"", false) is .None
     assert version_response("HTTP/1.1 404 Not Found\r\n\r\n{\"Browser\":\"X\"}", true) is .None
     assert version_response("HTTP/1.1 200 OK\r\n\r\n{}", true) is .None
+}
+
+test "parse_native_mcp accepts --native, --warm, and --engine" {
+    assert parse_native_mcp(["mcp"]) is .Ok(.None)
+    assert parse_native_mcp(["mcp", "--warm"]) is .Ok(.None)
+    assert parse_native_mcp(["mcp", "--no-native"]) is .Ok(.None)
+    assert parse_native_mcp(["mcp", "--native", "--no-native"]) is .Err("Use either --native or --no-native, not both")
+    assert parse_native_mcp(["mcp", "--native", "--warm", "--engine", "chromium"]) is .Ok(.Some(_))
+    assert parse_native_mcp(["mcp", "--native", "--engine=auto"]) is .Ok(.Some(_))
+    assert parse_native_mcp(["mcp", "--profile", "profiles/sign-in", "--native"]) is .Ok(.Some(_))
+    assert parse_native_mcp(["mcp", "--native", "--profile="]) is .Err(_)
+    assert parse_native_mcp(["mcp", "--native", "--engine", "blood"]) is .Ok(.Some(_))
+    assert parse_native_mcp(["mcp", "--native", "--engine=blood"]) is .Ok(.Some(_))
+    assert parse_native_mcp(["mcp", "--native", "--engine", "unknown"]) is .Err(_)
+    assert parse_native_mcp(["mcp", "--native", "--bogus"]) is .Err(_)
 }

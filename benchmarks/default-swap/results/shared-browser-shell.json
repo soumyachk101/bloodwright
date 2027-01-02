@@ -1,0 +1,84 @@
+{
+  "browser": "~/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell",
+  "node": "v22.12.0",
+  "rows": [
+    {
+      "iterations": 1,
+      "n": 1,
+      "arm": "stock",
+      "wallMs": 489.2,
+      "pssMiB": 292.1,
+      "browserPssMiB": 181.6,
+      "otherPssMiB": 109.9,
+      "importMs": 277.9,
+      "launchMs": 66.2,
+      "workMs": 96.4,
+      "closeMs": 11.5
+    },
+    {
+      "iterations": 1,
+      "n": 1,
+      "arm": "engine",
+      "wallMs": 240.5,
+      "pssMiB": 204.3,
+      "browserPssMiB": 163.8,
+      "otherPssMiB": 40.4,
+      "importMs": 56.9,
+      "launchMs": 61.1,
+      "workMs": 55.3,
+      "closeMs": 27.9
+    },
+    {
+      "iterations": 1,
+      "n": 1,
+      "arm": "shared",
+      "wallMs": 234.2,
+      "pssMiB": 205.1,
+      "browserPssMiB": 164.8,
+      "otherPssMiB": 40.2,
+      "importMs": 55.2,
+      "launchMs": 28.2,
+      "workMs": 57.1,
+      "closeMs": 2.5
+    },
+    {
+      "iterations": 1,
+      "n": 8,
+      "arm": "stock",
+      "wallMs": 826.5,
+      "pssMiB": 1249.5,
+      "browserPssMiB": 481.8,
+      "otherPssMiB": 728.2,
+      "importMs": 412.9,
+      "launchMs": 149.4,
+      "workMs": 141.7,
+      "closeMs": 24.4
+    },
+    {
+      "iterations": 1,
+      "n": 8,
+      "arm": "engine",
+      "wallMs": 418.6,
+      "pssMiB": 666.3,
+      "browserPssMiB": 455.2,
+      "otherPssMiB": 211,
+      "importMs": 74.7,
+      "launchMs": 133.7,
+      "workMs": 84,
+      "closeMs": 50.5
+    },
+    {
+      "iterations": 1,
+      "n": 8,
+      "arm": "shared",
+      "wallMs": 369.2,
+      "pssMiB": 442.5,
+      "browserPssMiB": 237.5,
+      "otherPssMiB": 189.8,
+      "importMs": 79.1,
+      "launchMs": 67.7,
+      "workMs": 89,
+      "closeMs": 3.8
+    }
+  ]
+}

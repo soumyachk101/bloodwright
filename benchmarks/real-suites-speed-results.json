@@ -1,0 +1,1177 @@
+{
+  "host": {
+    "node": "v24.22.0",
+    "kernel": "6.8.0-1060-aws",
+    "cpus": 4,
+    "ramMiB": 15984
+  },
+  "browser": {
+    "version": "Google Chrome for Testing 156.0.8078.47",
+    "sha256": "230f0db8c5086182f46c59c867c0d461eb525d6552dfad226ea6b4d9ec249db2"
+  },
+  "playwright": "Version 1.66.1",
+  "bloodwright": {
+    "before": "af51cc6edce47333e74ce641ca484c35e3877485",
+    "after": "94cab49e8c88df6f63617f171018cad3d7f4ce1a"
+  },
+  "runs": 5,
+  "workers": 2,
+  "retries": 0,
+  "suites": [
+    {
+      "id": "todomvc",
+      "title": "Playwright TodoMVC",
+      "commit": "caf60ae7e953a04aca123fe2a356d2b2d7a81c00",
+      "tests": [
+        "tests/adding-todos/should-add-multiple-todos.spec.ts › Adding Todos › should add multiple todos",
+        "tests/adding-todos/should-add-single-todo.spec.ts › Adding Todos › should add single todo",
+        "tests/adding-todos/should-not-add-empty-todo.spec.ts › Adding Todos › should not add empty todo",
+        "tests/adding-todos/should-trim-whitespace-from-new-todo.spec.ts › Adding Todos › should trim whitespace from new todo",
+        "tests/completing-todos/should-complete-multiple-todos.spec.ts › Completing Todos › should complete multiple todos",
+        "tests/completing-todos/should-complete-single-todo.spec.ts › Completing Todos › should-complete-single-todo",
+        "tests/completing-todos/should-toggle-all-todos-complete.spec.ts › Completing Todos › should-toggle-all-todos-complete",
+        "tests/completing-todos/should-toggle-all-todos-incomplete.spec.ts › Completing Todos › should toggle all todos incomplete",
+        "tests/completing-todos/should-uncomplete-completed-todo.spec.ts › Completing Todos › should-uncomplete-completed-todo",
+        "tests/deleting-todos/should-clear-all-completed-todos.spec.ts › Deleting Todos › should-clear-all-completed-todos",
+        "tests/deleting-todos/should-delete-single-todo.spec.ts › Deleting Todos › should-delete-single-todo",
+        "tests/deleting-todos/should-delete-specific-todo-from-multiple.spec.ts › Deleting Todos › should-delete-specific-todo-from-multiple",
+        "tests/editing-todos/should-cancel-edit-on-escape.spec.ts › Editing Todos › should-cancel-edit-on-escape",
+        "tests/editing-todos/should-delete-todo-when-edited-to-empty.spec.ts › Editing Todos › should delete todo when edited to empty",
+        "tests/editing-todos/should-edit-todo-by-double-clicking.spec.ts › Editing Todos › should edit todo by double-clicking",
+        "tests/editing-todos/should-save-edit-on-blur.spec.ts › Editing Todos › should-save-edit-on-blur",
+        "tests/editing-todos/should-trim-whitespace-when-editing.spec.ts › Editing Todos › should trim whitespace when editing",
+        "tests/filtering-todos/should-filter-active-todos.spec.ts › Filtering Todos › should-filter-active-todos",
+        "tests/seed.spec.ts › seed",
+        "tests/todo-creation/add-multiple-todos.spec.ts › Todo Creation › Add multiple todos",
+        "tests/todo-creation/add-single-todo.spec.ts › Todo Creation › Add a single todo",
+        "tests/todo-creation/add-todo-special-chars.spec.ts › Todo Creation › Add todo with special characters",
+        "tests/todo-creation/prevent-empty-todo.spec.ts › Todo Creation › Prevent adding empty todo",
+        "tests/todo-creation/prevent-whitespace-todo.spec.ts › Todo Creation › Prevent adding whitespace-only todo"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 4819.1,
+          "minMs": 4709.4,
+          "maxMs": 5012.4,
+          "speedupVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 2235.6,
+          "minMs": 2200.8,
+          "maxMs": 2318.8,
+          "speedupVsStock": 2.155618178565039
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 2381.7,
+          "minMs": 2363,
+          "maxMs": 2460.8,
+          "speedupVsStock": 2.0233866565898313
+        },
+        {
+          "arm": "after",
+          "medianMs": 1916.2,
+          "minMs": 1901.5,
+          "maxMs": 1968.4,
+          "speedupVsStock": 2.5149253731343286
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 2125.8,
+          "minMs": 2100.7,
+          "maxMs": 2143.6,
+          "speedupVsStock": 2.2669583215730547
+        }
+      ],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 4709.4
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 2318.8
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 2363
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 1901.5
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 2125.8
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 2235.6
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 2418.3
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 1968.4
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 2138
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 5012.4
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 2366.7
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 1916.2
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 2106.8
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 4819.5
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 2254.7
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 1909.2
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 2143.6
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 4819.1
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 2207.3
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 2381.7
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 2100.7
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 4812
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 2200.8
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 2460.8
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 1953
+        }
+      ]
+    },
+    {
+      "id": "mermaid-json-fold",
+      "title": "Mermaid JSON-fold",
+      "commit": "8816152368322bfe6c617ceeafe4269b9c83e7ee",
+      "tests": [
+        "[chromium] e2e/dom/json-fold.spec.ts › diagram text cannot turn the toggle off",
+        "[chromium] e2e/dom/json-fold.spec.ts › interactions.foldToggle: false binds nothing",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a click on a summary row folds it and a second click unfolds it",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a folded fan-out item is a stub that a click unfolds",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): with json.collapseDepth, a click opens a depth-folded row",
+        "[chromium] e2e/dom/json-fold.spec.ts › run(): a click rewrites the text and draws into the element"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 4537.4,
+          "minMs": 4499.3,
+          "maxMs": 4622.7,
+          "speedupVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 3530.7,
+          "minMs": 3462.2,
+          "maxMs": 3676.8,
+          "speedupVsStock": 1.2851275950944572
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 3644.7,
+          "minMs": 3498.9,
+          "maxMs": 3667.5,
+          "speedupVsStock": 1.244930995692375
+        },
+        {
+          "arm": "after",
+          "medianMs": 3428.6,
+          "minMs": 3400.5,
+          "maxMs": 3550.2,
+          "speedupVsStock": 1.3233973050224581
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 3515.6,
+          "minMs": 3463.7,
+          "maxMs": 3694.2,
+          "speedupVsStock": 1.29064740015929
+        }
+      ],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 4537.4
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 3488.7
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 3547.8
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 3400.5
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 3533.3
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 3530.7
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 3666.2
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 3482.8
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 3490
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 4518.1
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 3644.7
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 3550.2
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 3515.6
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 4622.7
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 3582.1
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 3420.7
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 3694.2
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 4598.9
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 3676.8
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 3667.5
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 3463.7
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 4499.3
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 3462.2
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 3498.9
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 3428.6
+        }
+      ]
+    },
+    {
+      "id": "mermaid-dom",
+      "title": "Mermaid full DOM",
+      "commit": "8816152368322bfe6c617ceeafe4269b9c83e7ee",
+      "tests": [
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() re-measures after a late web font loads",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() re-measures after a late web font loads (no loadingdone event)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › a failing diagram shows the error image and ready rejects",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › changing a --mermaid-* variable re-themes without re-render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › update() re-renders with new text and destroy() stops resize re-renders",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › with availableWidth a resize re-renders to fit the new width",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › without availableWidth a resize does not re-render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › carries on after a failure and rejects with the first MermaidError at the end",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › from npm, importing mermaid renders nothing on load until initialize({ startOnLoad: true }) (D913)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › on load, a broken diagram between two valid ones shows the error image and both valid ones render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › runs extension afterMount hooks after the SVG is in the element",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › suppressErrorRendering leaves the failing element alone while render() still rejects",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › suppressErrors resolves; a processed element is skipped on the next run",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › takes nodes, decodes entities and dedents the element text as v12",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › the v12 startOnLoad property stops contentLoaded() (#764, D643)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › v12 init(config, element, callback) renders that element only (#764, D643)",
+        "[chromium] e2e/dom/edge-label-centring.spec.ts › edge-label tags centre their label uniformly on both axes (default)",
+        "[chromium] e2e/dom/edge-label-centring.spec.ts › edge-label tags centre their label uniformly on both axes (redux-color)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a deterministic render draws SVG labels",
+        "[chromium] e2e/dom/html-labels.spec.ts › a label stays at the top of its foreignObject on a page whose text is larger than the label (mermaid-js/mermaid#9341)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a node is laid out around its HTML label",
+        "[chromium] e2e/dom/html-labels.spec.ts › a node's label and an edge's carry v12's classes (D699)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a state's label is widened to minNodeWidth too, and wrappingWidth still caps a widened label, as in v12 (D930)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a word wider than the wrap width stays whole and the label grows",
+        "[chromium] e2e/dom/html-labels.spec.ts › an image fills a node's label widened to minNodeWidth, and a narrower one is centred, as in v12 (mermaid-js/mermaid#9229)",
+        "[chromium] e2e/dom/html-labels.spec.ts › hostile labels run nothing once mounted",
+        "[chromium] e2e/dom/html-labels.spec.ts › htmlLabels: false draws SVG labels, as without the plugin",
+        "[chromium] e2e/dom/html-labels.spec.ts › journey title stays above the first section: baseline/text/labels",
+        "[chromium] e2e/dom/html-labels.spec.ts › journey title stays above the first section: nightly-check/title-styling",
+        "[chromium] e2e/dom/html-labels.spec.ts › keeps raster data: and external images, and refuses svg data: images (D854)",
+        "[chromium] e2e/dom/html-labels.spec.ts › labels with <img> wait for images to load and size image-only and mixed labels on first render (#1577)",
+        "[chromium] e2e/dom/html-labels.spec.ts › labels with no-store intrinsic <img>, explicit width, and broken <img> size without collapsing (#1577)",
+        "[chromium] e2e/dom/html-labels.spec.ts › linkSchemes decide which links a label keeps",
+        "[chromium] e2e/dom/html-labels.spec.ts › mountHtmlLabels(el) mounts a stored svg string",
+        "[chromium] e2e/dom/html-labels.spec.ts › preserves base bold and italic styles in requirement and state diagrams (#9369)",
+        "[chromium] e2e/dom/html-labels.spec.ts › render() returns an inert string, and bindFunctions(el) mounts it once",
+        "[chromium] e2e/dom/html-labels.spec.ts › ruby, bidi and sectioning elements are mounted, and the label is sized for them",
+        "[chromium] e2e/dom/html-labels.spec.ts › run() mounts each label as HTML of the size it was measured at",
+        "[chromium] e2e/dom/html-labels.spec.ts › stricter draws SVG labels and fetches nothing a label names",
+        "[chromium] e2e/dom/html-labels.spec.ts › text before and after a failed image fits its HTML label (#9223)",
+        "[chromium] e2e/dom/html-labels.spec.ts › text shaped like an allowed tag that draws nothing warns HTML_LABEL_EMPTIED (#8989)",
+        "[chromium] e2e/dom/html-labels.spec.ts › usecase labels under theme: redux-color wait for Recursive Variable and do not clip (#9379)",
+        "[chromium] e2e/dom/html-labels.spec.ts › what is mounted has been sanitized",
+        "[chromium] e2e/dom/interactions.spec.ts › HTML labels keep the whole sequence symbol clickable (D906)",
+        "[chromium] e2e/dom/interactions.spec.ts › a menu on nested participant groups: either symbol toggles it, under the top one",
+        "[chromium] e2e/dom/interactions.spec.ts › clicking an HTML label triggers the Gantt task callback",
+        "[chromium] e2e/dom/interactions.spec.ts › details reads the menu from a JSON element on the page",
+        "[chromium] e2e/dom/interactions.spec.ts › mount().update with only the menus changed rebinds them",
+        "[chromium] e2e/dom/interactions.spec.ts › pie highlightSlice hover scales and brightens a hovered slice and restores on leave (D811)",
+        "[chromium] e2e/dom/interactions.spec.ts › sequence.forceMenus shows the menu under the top symbol and keeps it there",
+        "[chromium] e2e/dom/interactions.spec.ts › the real sequence diagram: menus bind on its participant symbols (#145)",
+        "[chromium] e2e/dom/interactions.spec.ts › the real sequence diagram: menus do not bind outside securityLevel loose (D849)",
+        "[chromium] e2e/dom/interactions.spec.ts › two diagrams in one element keep their own menus for the same participant",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin but not securityLevel loose, nothing is bound and the warning is returned",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin, a v12 render() + bindFunctions(el) call site binds once",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin, run() binds callbacks that fire on click",
+        "[chromium] e2e/dom/interactions.spec.ts › without the plugin, nothing is bound and the warning is returned",
+        "[chromium] e2e/dom/json-fold.spec.ts › diagram text cannot turn the toggle off",
+        "[chromium] e2e/dom/json-fold.spec.ts › interactions.foldToggle: false binds nothing",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a click on a summary row folds it and a second click unfolds it",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a folded fan-out item is a stub that a click unfolds",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): with json.collapseDepth, a click opens a depth-folded row",
+        "[chromium] e2e/dom/json-fold.spec.ts › run(): a click rewrites the text and draws into the element"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 28048.5,
+          "minMs": 27615,
+          "maxMs": 28302.8,
+          "speedupVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 21204.9,
+          "minMs": 21041.8,
+          "maxMs": 21485,
+          "speedupVsStock": 1.3227367259454181
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 21628.4,
+          "minMs": 21461.9,
+          "maxMs": 23507.1,
+          "speedupVsStock": 1.296836566736328
+        },
+        {
+          "arm": "after",
+          "medianMs": 21387.8,
+          "minMs": 21068.8,
+          "maxMs": 21523.5,
+          "speedupVsStock": 1.3114252050234245
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 21673.1,
+          "minMs": 21508.3,
+          "maxMs": 22203.2,
+          "speedupVsStock": 1.2941618873165353
+        }
+      ],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 28302.8
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 21204.9
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 23507.1
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 21068.8
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 21673.1
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 21131.1
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 21461.9
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 21084.6
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 21508.3
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 27615
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 21628.4
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 21387.8
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 21645.7
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 28116.3
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 21273.5
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 21487.3
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 22203.2
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 28048.5
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 21041.8
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 21534.6
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 21681.8
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 27703.9
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 21485
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 21706
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 21523.5
+        }
+      ]
+    },
+    {
+      "id": "astro-alpine",
+      "title": "Astro Alpine",
+      "commit": "28d9f3450e121d9a8656df593c9e5519c06ce93e",
+      "tests": [
+        "[Chrome Stable] test/basics.test.ts › Basics › Alpine is working",
+        "[Chrome Stable] test/directive.test.ts › Directive › Alpine is working",
+        "[Chrome Stable] test/plugin-script-import.test.ts › Plugin Script Import › Extending Alpine using a script import should work"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 4481.6,
+          "minMs": 4425.5,
+          "maxMs": 4544.9,
+          "speedupVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 4110.2,
+          "minMs": 4049.8,
+          "maxMs": 4123.1,
+          "speedupVsStock": 1.090360566395796
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 4096.8,
+          "minMs": 4058.1,
+          "maxMs": 4195.7,
+          "speedupVsStock": 1.0939269673891818
+        },
+        {
+          "arm": "after",
+          "medianMs": 4125.1,
+          "minMs": 4056.5,
+          "maxMs": 4205.8,
+          "speedupVsStock": 1.0864221473418827
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 4092.7,
+          "minMs": 4002.9,
+          "maxMs": 4177.4,
+          "speedupVsStock": 1.0950228455542796
+        }
+      ],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 4425.5
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 4049.8
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 4195.7
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 4113.3
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 4106.2
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 4120.6
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 4096.8
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 4056.5
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 4037.6
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 4481.6
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 4058.1
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 4174.1
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 4177.4
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 4498.4
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 4123.1
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 4125.1
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 4002.9
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 4544.9
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 4110.2
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 4089.5
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 4092.7
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 4435.5
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 4067.8
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 4106
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 4205.8
+        }
+      ]
+    },
+    {
+      "id": "sveltekit-hash",
+      "title": "SvelteKit hash routing",
+      "commit": "dd672cba7f8cba5b2ae944a06e827ec5ecc180e4",
+      "tests": [
+        "[chromium-build] test/test.js › hash based navigation › does not look up an empty anchor id on navigation",
+        "[chromium-build] test/test.js › hash based navigation › does not look up an empty anchor id when resetting focus to a real anchor",
+        "[chromium-build] test/test.js › hash based navigation › does not report an error when redirecting to another origin",
+        "[chromium-build] test/test.js › hash based navigation › navigates to correct page on load",
+        "[chromium-build] test/test.js › hash based navigation › navigation history works",
+        "[chromium-build] test/test.js › hash based navigation › navigation works",
+        "[chromium-build] test/test.js › hash based navigation › navigation works with URL encoded characters",
+        "[chromium-build] test/test.js › hash based navigation › relative anchor works",
+        "[chromium-build] test/test.js › hash based navigation › reroute works",
+        "[chromium-build] test/test.js › hash based navigation › resolve works",
+        "[chromium-build] test/test.js › hash based navigation › route id and params are correct",
+        "[chromium-build] test/test.js › hash based navigation › sequential focus navigation point is set correctly",
+        "[chromium-build] test/test.js › hash based navigation › server rendering is disabled"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 6661,
+          "minMs": 6548.5,
+          "maxMs": 6855.5,
+          "speedupVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 4634.3,
+          "minMs": 4536.7,
+          "maxMs": 4711.5,
+          "speedupVsStock": 1.43732602550547
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 4674.2,
+          "minMs": 4655.3,
+          "maxMs": 4782.7,
+          "speedupVsStock": 1.4250566941936589
+        },
+        {
+          "arm": "after",
+          "medianMs": 4489.7,
+          "minMs": 4467.6,
+          "maxMs": 4642.9,
+          "speedupVsStock": 1.4836180591130812
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 4628.1,
+          "minMs": 4541.9,
+          "maxMs": 4715.2,
+          "speedupVsStock": 1.439251528705084
+        }
+      ],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 6548.5
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 4640.7
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 4665.8
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 4489.7
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 4541.9
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 4536.7
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 4655.3
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 4467.6
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 4628.1
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 6661
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 4782.7
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 4625.3
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 4630.3
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 6765.2
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 4634.3
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 4642.9
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 4715.2
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 6855.5
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 4711.5
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 4674.2
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 4608.9
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 6620
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 4612
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 4727.9
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 4473.5
+        }
+      ]
+    },
+    {
+      "id": "sveltekit-node",
+      "title": "SvelteKit adapter-node",
+      "commit": "dd672cba7f8cba5b2ae944a06e827ec5ecc180e4",
+      "tests": [
+        "[chromium] test/test.js › CSR",
+        "[chromium] test/test.js › SSR",
+        "[chromium] test/test.js › does not record dotfiles, except .well-known",
+        "[chromium] test/test.js › does not set X-Accel-Buffering header on other responses",
+        "[chromium] test/test.js › initializes dynamic env before instrumentation",
+        "[chromium] test/test.js › loads bundled Svelte dependencies",
+        "[chromium] test/test.js › loads external dependencies",
+        "[chromium] test/test.js › loads modules that Rolldown copies instead of bundling",
+        "[chromium] test/test.js › reads plugin-emitted server-only assets via read() without serving them publicly",
+        "[chromium] test/test.js › records aliases for html files",
+        "[chromium] test/test.js › records the size, content hash and compressed variants of each file",
+        "[chromium] test/test.js › renders a component that imports a WebAssembly module",
+        "[chromium] test/test.js › renders components from bundled Svelte dependencies",
+        "[chromium] test/test.js › serves assets whose URL a plugin adds to the server code",
+        "[chromium] test/test.js › serves immutable assets with an immutable cache header",
+        "[chromium] test/test.js › serves prerendered pages and redirects to their canonical path",
+        "[chromium] test/test.js › sets X-Accel-Buffering header on text/event-stream responses",
+        "[chromium] test/test.js › sets X-Accel-Buffering header on text/event-stream responses with immutable headers",
+        "[chromium] test/test.js › sets X-Accel-Buffering header on text/event-stream responses with parameters",
+        "[chromium] test/test.js › uses the content types from the manifest"
+      ],
+      "summary": [
+        {
+          "arm": "stock",
+          "medianMs": 4541.6,
+          "minMs": 4484.9,
+          "maxMs": 4576.8,
+          "speedupVsStock": 1
+        },
+        {
+          "arm": "before",
+          "medianMs": 3361.4,
+          "minMs": 3335.3,
+          "maxMs": 3471.9,
+          "speedupVsStock": 1.351103706788838
+        },
+        {
+          "arm": "before-shared",
+          "medianMs": 3451.6,
+          "minMs": 3334.7,
+          "maxMs": 3675,
+          "speedupVsStock": 1.315795573067563
+        },
+        {
+          "arm": "after",
+          "medianMs": 3335.6,
+          "minMs": 3300.6,
+          "maxMs": 3530,
+          "speedupVsStock": 1.361554143182636
+        },
+        {
+          "arm": "after-shared",
+          "medianMs": 3284.8,
+          "minMs": 3269,
+          "maxMs": 3384.7,
+          "speedupVsStock": 1.382610813443741
+        }
+      ],
+      "trials": [
+        {
+          "round": 1,
+          "arm": "stock",
+          "wallMs": 4541.6
+        },
+        {
+          "round": 1,
+          "arm": "before",
+          "wallMs": 3336
+        },
+        {
+          "round": 1,
+          "arm": "before-shared",
+          "wallMs": 3334.7
+        },
+        {
+          "round": 1,
+          "arm": "after",
+          "wallMs": 3313.3
+        },
+        {
+          "round": 1,
+          "arm": "after-shared",
+          "wallMs": 3269
+        },
+        {
+          "round": 2,
+          "arm": "before",
+          "wallMs": 3427.4
+        },
+        {
+          "round": 2,
+          "arm": "before-shared",
+          "wallMs": 3522
+        },
+        {
+          "round": 2,
+          "arm": "after",
+          "wallMs": 3335.6
+        },
+        {
+          "round": 2,
+          "arm": "after-shared",
+          "wallMs": 3277.1
+        },
+        {
+          "round": 2,
+          "arm": "stock",
+          "wallMs": 4576.8
+        },
+        {
+          "round": 3,
+          "arm": "before-shared",
+          "wallMs": 3352.7
+        },
+        {
+          "round": 3,
+          "arm": "after",
+          "wallMs": 3300.6
+        },
+        {
+          "round": 3,
+          "arm": "after-shared",
+          "wallMs": 3384.7
+        },
+        {
+          "round": 3,
+          "arm": "stock",
+          "wallMs": 4547.1
+        },
+        {
+          "round": 3,
+          "arm": "before",
+          "wallMs": 3361.4
+        },
+        {
+          "round": 4,
+          "arm": "after",
+          "wallMs": 3530
+        },
+        {
+          "round": 4,
+          "arm": "after-shared",
+          "wallMs": 3284.8
+        },
+        {
+          "round": 4,
+          "arm": "stock",
+          "wallMs": 4484.9
+        },
+        {
+          "round": 4,
+          "arm": "before",
+          "wallMs": 3335.3
+        },
+        {
+          "round": 4,
+          "arm": "before-shared",
+          "wallMs": 3451.6
+        },
+        {
+          "round": 5,
+          "arm": "after-shared",
+          "wallMs": 3351.2
+        },
+        {
+          "round": 5,
+          "arm": "stock",
+          "wallMs": 4531.1
+        },
+        {
+          "round": 5,
+          "arm": "before",
+          "wallMs": 3471.9
+        },
+        {
+          "round": 5,
+          "arm": "before-shared",
+          "wallMs": 3675
+        },
+        {
+          "round": 5,
+          "arm": "after",
+          "wallMs": 3418.8
+        }
+      ]
+    }
+  ]
+}

@@ -47,6 +47,7 @@ Refs come from the latest snapshot and are cleared on navigation, so snapshot ag
 | `press [target] <key>`, `select <target> <value>` | Keys and dropdowns |
 | `text [target]`, `eval <expression>` | Read content or run JavaScript |
 | `screenshot [path] [--full-page]` | Capture the page |
+| `resize <width> <height>`, `color-scheme light\|dark` | Check a phone layout or dark mode in every tab |
 | `open <url> --capture`, `console [--clear]`, `network [--clear]` | Console errors, issues, and request/response headers |
 | `cookies [--all] [--clear]` | Inspect or clear cookies, including HttpOnly |
 | `perf`, `trace start`, `trace stop <path>` | LCP breakdown and performance traces |

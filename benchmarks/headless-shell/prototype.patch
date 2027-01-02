@@ -1,0 +1,25 @@
+diff --git a/packages/bloodwright/runner-page.js b/packages/bloodwright/runner-page.js
+index d1b4c97..10874cf 100644
+--- a/packages/bloodwright/runner-page.js
++++ b/packages/bloodwright/runner-page.js
+@@ -1687,6 +1687,7 @@ export class Page extends DirectPage {
+           ['Network.clearBrowserCache', {}, sessionId],
+           ['Browser.resetPermissions', { browserContextId }],
+           ['Page.resetNavigationHistory', {}, sessionId],
++          ...(process.env.BWX_GC ? [['HeapProfiler.collectGarbage', {}, sessionId]] : []),
+           ['Target.getTargets', {}],
+         ];
+         const results = await runBatch(clearBatch);
+diff --git a/packages/bloodwright/runner.js b/packages/bloodwright/runner.js
+index 033b5db..9a797ba 100644
+--- a/packages/bloodwright/runner.js
++++ b/packages/bloodwright/runner.js
+@@ -603,7 +603,7 @@ async function createRunnerContext(client, browserValue, settings, activeDownloa
+     }
+   }
+   return { context, browserContextId, client, getPrimary: () => primary,
+-    canRecycle: () => !closing && opened === 1 && !requestContext && !routesTouched && !scripts.length && !grantedPermissions.size && offline === undefined
++    canRecycle: () => !process.env.BWX_NORECYCLE && (!process.env.BWX_EVERY || (globalThis.__rc = (globalThis.__rc ?? 0) + 1) % +process.env.BWX_EVERY !== 0) && !closing && opened === 1 && !requestContext && !routesTouched && !scripts.length && !grantedPermissions.size && offline === undefined
+       && Boolean(primary?.isRecyclable()) && primary.routing.errors.length === 0 };
+ }
+ 

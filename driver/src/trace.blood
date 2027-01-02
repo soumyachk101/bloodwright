@@ -1,0 +1,468 @@
+namespace bloodwright
+
+priv struct RunTrace {
+    path: str,
+    started: str,
+    redact: bool,
+    include_values: bool,
+    known: Vec<str>,
+    events: Vec<str>,
+    actions: u64,
+    succeeded: u64,
+    failed: u64,
+    uncertain: u64,
+}
+
+priv fn trace_hidden() -> str { "[REDACTED]" }
+
+priv fn trace_time() -> str needs { std.sys.Clock } {
+    std.time.format_rfc3339(std.sys.Clock.wall())
+}
+
+priv fn trace_output_path(path: str) -> Result<str, str> needs { std.sys.Env, std.sys.Fs } {
+    let error = "Run trace path must be a file inside the MCP output directory"
+    let parts: [u8] = path
+    for b in parts { if b == 0u8 { return .Err(error) } }
+    for part in path.split("/") { if part == ".." { return .Err(error) } }
+    let configured = std.sys.Env.var("BLOODWRIGHT_MCP_OUTPUT_DIR") ?? ""
+    let .Ok(root) = try std.sys.Fs.resolve(if configured == "" { "." } else { configured.clone() }) else { return .Err(error) }
+    let target = std.path.join(root, path)
+    let .Ok(name) = try std.path.file_name(target) else { return .Err(error) }
+    if path == "" || path.ends_with("/") { return .Err(error) }
+    let .Ok(directory) = try std.path.parent(target) else { return .Err(error) }
+    let .Ok(parent) = try std.sys.Fs.resolve(directory) else { return .Err(error) }
+    let prefix = if root == "/" { root.clone() } else { "$root/" }
+    if parent != root && !parent.starts_with(prefix) { return .Err(error) }
+    let output = std.path.join(parent, name)
+    if (try std.sys.Fs.stat(output)) is .Ok(stat) && (stat.kind != .File || stat.nlink > 1u64) { return .Err(error) }
+    .Ok(move output)
+}
+
+priv fn trace_directory(path: str) -> Result<(), str> needs { std.sys.Fs } {
+    if path == "" || path == "." || (std.sys.Fs.exists(path) ?? false) { return .Ok(()) }
+    if (try std.path.parent(path)) is .Ok(parent) && parent != path { trace_directory(parent)? }
+    if (try std.sys.Fs.create_dir_mode(path, 448u32)) is .Err(_) && !(std.sys.Fs.exists(path) ?? false) {
+        return .Err("Could not create run trace directory: $path")
+    }
+    .Ok(())
+}
+
+priv fn trace_summary(trace: RunTrace) -> str {
+    let total = trace.events.len()
+    let RunTrace { actions, succeeded, failed, uncertain, .. } = trace
+    "{\"totalEvents\":$total,\"actions\":$actions,\"succeeded\":$succeeded,\"failed\":$failed,\"uncertain\":$uncertain}"
+}
+
+priv fn trace_flush(trace: RunTrace, stopped: str) -> Result<(), str> needs { std.sys.Fs } {
+    let path = trace.path
+    let started = q(trace.started)
+    let enabled = trace.redact
+    let include = trace.include_values
+    let summary = trace_summary(trace)
+    let events = std.text.join(trace.events, ",")
+    let json = "{\"version\":1,\"session\":\"default\",\"startedAt\":$started,\"stoppedAt\":$stopped,\"redaction\":{\"enabled\":$enabled,\"includeInputValues\":$include},\"summary\":$summary,\"events\":[$events]}\n"
+    let .Ok(file) = try std.sys.AtomicFile.create(path, 384u32) else { return .Err("Could not write run trace: $path") }
+    if (try std.sys.AtomicFile.write_all(file, json)) is .Err(_) {
+        std.sys.AtomicFile.abort(move file)
+        return .Err("Could not write run trace: $path")
+    }
+    let .Ok(_) = try std.sys.AtomicFile.commit(move file) else { return .Err("Could not write run trace: $path") }
+    .Ok(())
+}
+
+priv fn trace_start(path: str, redact: bool, include_values: bool) -> Result<RunTrace, str>
+    needs { std.sys.Fs, std.sys.Clock }
+{
+    let .Ok(dir) = try std.path.parent(path) else { return .Err("Run trace path must be a non-empty file path") }
+    trace_directory(dir)?
+    let trace = RunTrace {
+        path: path.clone(), started: trace_time(), redact, include_values,
+        known: Vec.new(), events: Vec.new(), actions: 0u64, succeeded: 0u64, failed: 0u64, uncertain: 0u64,
+    }
+    trace_flush(trace, "null")?
+    .Ok(move trace)
+}
+
+priv fn trace_stop(trace: RunTrace) -> Result<str, str> needs { std.sys.Fs, std.sys.Clock } {
+    trace_flush(trace, q(trace_time()))?
+    let path = q(trace.path)
+    let events = trace.events.len()
+    let summary = trace_summary(trace)
+    .Ok("{\"session\":\"default\",\"path\":$path,\"events\":$events,\"summary\":$summary}")
+}
+
+priv fn trace_secret_key(key: str) -> bool {
+    match key {
+        "token" | "access_token" | "id_token" | "refresh_token" | "api_key" | "apikey" | "key" |
+        "secret" | "password" | "passwd" | "pwd" | "auth" | "authorization" | "session" |
+        "session_id" | "sid" | "sig" | "signature" | "code" | "jwt" | "bearer" |
+        "client_secret" | "private_key" => true
+        _ => false
+    }
+}
+
+priv fn trace_alpha(b: u8) -> bool { (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) }
+priv fn trace_digit(b: u8) -> bool { b >= 48u8 && b <= 57u8 }
+priv fn trace_word(b: u8) -> bool { trace_alpha(b) || trace_digit(b) || b == 95u8 }
+priv fn trace_token(b: u8) -> bool { trace_word(b) || b == 45u8 }
+priv fn trace_space(b: u8) -> bool { b == 32u8 || (b >= 9u8 && b <= 13u8) }
+priv fn trace_line(b: u8) -> bool { b != 10u8 && b != 13u8 }
+
+priv fn trace_quoted_end(s: str, at: u64) -> u64 {
+    let quote = s.byte(at)
+    let i = at + 1u64
+    while i < s.len {
+        if s.byte(i) == quote { return i }
+        if s.byte(i) == 92u8 { i = i + 1u64 }
+        i = i + 1u64
+    }
+    s.len
+}
+
+priv fn trace_pem_end(s: str, at: u64) -> u64 {
+    if !s.matches_at(at, "-----BEGIN ") { return at }
+    let kind = s.skip_bytes(at + 11u64, |b| (b >= 65u8 && b <= 90u8) || b == 32u8)
+    if !s.matches_at(kind, "-----") || !s[at..kind].ends_with("PRIVATE KEY") { return at }
+    let next = kind + 5u64
+    let .Ok(end) = try std.text.find_from(s, "-----END ", next) else { return s.len }
+    let tail = s.skip_bytes(end + 9u64, |b| (b >= 65u8 && b <= 90u8) || b == 32u8)
+    if s.matches_at(tail, "-----") && s[end..tail].ends_with("PRIVATE KEY") { tail + 5u64 } else { s.len }
+}
+
+priv fn trace_token_end(s: str, at: u64) -> u64 {
+    if s.matches_at(at, "eyJ") {
+        let first = s.skip_bytes(at + 3u64, trace_token)
+        if first > at + 3u64 && s.matches_at(first, ".") {
+            let second = s.skip_bytes(first + 1u64, trace_token)
+            if second > first + 1u64 && s.matches_at(second, ".") {
+                let third = s.skip_bytes(second + 1u64, trace_token)
+                if third > second + 1u64 { return third }
+            }
+        }
+    }
+    for prefix in ["sk-", "pk_live_", "sk_live_", "ghp_", "gho_", "ghu_", "ghs_", "github_pat_",
+        "xoxb-", "xoxa-", "xoxp-", "xoxr-", "xoxs-"] {
+        if s.matches_at(at, prefix) {
+            let end = s.skip_bytes(at + prefix.len, trace_token)
+            if end > at + prefix.len { return end }
+        }
+    }
+    if s.matches_at(at, "AKIA") {
+        let end = s.skip_bytes(at + 4u64, |b| trace_digit(b) || (b >= 65u8 && b <= 90u8))
+        if end == at + 20u64 { return end }
+    }
+    if s.matches_at(at, "AIza") {
+        let end = s.skip_bytes(at + 4u64, trace_token)
+        if end == at + 39u64 { return end }
+    }
+    at
+}
+
+priv fn trace_redaction(s: str, lower: str, i: u64) -> (u64, u64) {
+    let b = s.byte(i)
+    if b == 45u8 {
+        let end = trace_pem_end(s, i)
+        if end > i { return (i, end) }
+    }
+    if b == 63u8 || b == 38u8 {
+        let key_end = s.skip_bytes(i + 1u64, |c| !trace_space(c) && c != 63u8 && c != 38u8 && c != 35u8 && c != 61u8)
+        if key_end > i + 1u64 && s.matches_at(key_end, "=") {
+            let key = ""
+            if (try std.url.decode_segment(lower[(i + 1u64)..key_end].clone(), mut key)) is .Ok(_) &&
+                trace_secret_key(std.text.ascii_lower_str(key)) {
+                let value = key_end + 1u64
+                let end = s.skip_bytes(value, |c| !trace_space(c) && c != 38u8 && c != 35u8 &&
+                    c != 34u8 && c != 39u8 && c != 60u8 && c != 62u8)
+                return (value, end)
+            }
+        }
+    }
+    if b == 34u8 {
+        for key in ["set-cookie", "cookie", "cookies", "authorization", "password", "token", "secret", "api_key"] {
+            let close = i + 1u64 + key.len
+            if lower.matches_at(i + 1u64, key) && s.matches_at(close, "\"") {
+                let colon = s.skip_bytes(close + 1u64, trace_space)
+                if s.matches_at(colon, ":") {
+                    let value = s.skip_bytes(colon + 1u64, trace_space)
+                    if s.matches_at(value, "\"") { return (value + 1u64, trace_quoted_end(s, value)) }
+                }
+            }
+        }
+    }
+    if i != 0u64 && trace_word(s.byte(i - 1u64)) { return (i, i) }
+    if trace_alpha(b) {
+        let scheme = s.skip_bytes(i + 1u64, |c| trace_alpha(c) || trace_digit(c) || c == 43u8 || c == 46u8 || c == 45u8)
+        if s.matches_at(scheme, "://") {
+            let value = scheme + 3u64
+            let end = s.skip_bytes(value, |c| !trace_space(c) && c != 47u8 && c != 63u8 && c != 35u8 && c != 64u8)
+            if end > value && s.matches_at(end, "@") { return (value, end) }
+        }
+        for key in ["set-cookie", "cookie", "authorization", "password", "token", "secret", "api_key"] {
+            if !lower.matches_at(i, key) { continue }
+            let sep = s.skip_bytes(i + key.len, trace_space)
+            if sep == s.len { continue }
+            let header = key == "set-cookie" || key == "cookie" || key == "authorization"
+            let c = s.byte(sep)
+            if c != 58u8 && (header || c != 61u8) { continue }
+            let value = if header {
+                s.skip_bytes(sep + 1u64, |byte| byte == 32u8 || byte == 9u8)
+            } else { s.skip_bytes(sep + 1u64, trace_space) }
+            let end = if header { s.skip_bytes(value, trace_line) }
+                else if value < s.len && (s.byte(value) == 34u8 || s.byte(value) == 39u8) {
+                    std.num.min(trace_quoted_end(s, value) + 1u64, s.len)
+                }
+                else { s.skip_bytes(value, |byte| !trace_space(byte) && byte != 38u8 && byte != 44u8 &&
+                    byte != 59u8 && byte != 60u8 && byte != 62u8) }
+            return (value, end)
+        }
+        if lower.matches_at(i, "bearer") {
+            let value = s.skip_bytes(i + 6u64, |c| c == 32u8 || c == 9u8)
+            if value > i + 6u64 {
+                let token = s.skip_bytes(value, |c| trace_token(c) || c == 46u8 || c == 126u8 || c == 43u8 || c == 47u8)
+                if token > value { return (value, s.skip_bytes(token, |c| c == 61u8)) }
+            }
+        }
+        let end = trace_token_end(s, i)
+        if end > i { return (i, end) }
+    }
+    (i, i)
+}
+
+priv fn trace_scrub(s: str, known: Vec<str>) -> str {
+    let hidden = trace_hidden()
+    let lower = std.text.ascii_lower_str(s)
+    let out = ""
+    let start = 0u64
+    let i = 0u64
+    while i < s.len {
+        if s.matches_at(i, hidden) {
+            i = i + hidden.len
+            continue
+        }
+        let (from, to) = trace_redaction(s, lower, i)
+        if to > i {
+            out.push(s[start..from])
+            out.push(hidden)
+            i = to
+            start = i
+            continue
+        }
+        let size = 0u64
+        for secret in known {
+            if secret.len > size && s.matches_at(i, secret) { size = secret.len }
+        }
+        if size > 0u64 {
+            out.push(s[start..i])
+            out.push(hidden)
+            i = i + size
+            start = i
+        } else { i = i + 1u64 }
+    }
+    out.push(s[start..s.len])
+    move out
+}
+
+priv fn trace_sanitize(raw: str, known: Vec<str>, structured: bool, schema: bool) -> str {
+    if string_of(raw) is .Some(value) { return q(trace_scrub(value, known)) }
+    if raw.starts_with("[") {
+        let items: Vec<str> = Vec.new()
+        for item in elements(raw) { items.push(trace_sanitize(item, known, structured, schema)) }
+        let list = std.text.join(items, ",")
+        return "[$list]"
+    }
+    if !raw.starts_with("{") { return raw.clone() }
+    let fields: Vec<str> = Vec.new()
+    let cursor = std.json.Cursor.new(raw)
+    loop {
+        let .Ok(.Some(field)) = try std.json.Cursor.next_field(mut cursor) else { break }
+        let .Ok(name) = try std.json.Field.key_str(field) else { continue }
+        let .Ok(bytes) = try std.json.Cursor.raw(field.value) else { continue }
+        let .Ok(value) = try std.bytes.to_str(bytes) else { continue }
+        let lower = std.text.ascii_lower_str(name)
+        let key = q(if structured { trace_scrub(name, known) } else { name.clone() })
+        let safe = if structured && (trace_secret_key(lower) || lower == "cookie" || lower == "cookies" || lower == "set-cookie") {
+            q(trace_hidden())
+        } else if schema && ((name == "action" && (action_arguments(string_of(value) ?? "") is .Some(_) ||
+            value == "\"batch\"")) || (name == "status" &&
+            (value == "\"succeeded\"" || value == "\"failed\"" || value == "\"uncertain\""))) {
+            value.clone()
+        } else { trace_sanitize(value, known, structured, schema) }
+        fields.push("$key:$safe")
+    }
+    let list = std.text.join(fields, ",")
+    "{$list}"
+}
+
+priv fn trace_input(mut trace: RunTrace, action: str, input: str) -> str {
+    let private = match action {
+        "fill" => "value"
+        "type" => "text"
+        "eval" => "expression"
+        _ => ""
+    }
+    let hide = !trace.include_values || (action == "eval" && trace.redact &&
+        std.text.ascii_lower_str(get_str(input, ["expression"]) ?? "").contains("cookie"))
+    let fields: Vec<str> = Vec.new()
+    for key in keys(input) {
+        let raw = at(input, [key.clone()]) ?? "null"
+        let value = if action == "batch" && key == "steps" {
+            let list: Vec<str> = Vec.new()
+            for step in elements(raw) { list.push(trace_input(mut trace, get_str(step, ["action"]) ?? "", step)) }
+            let joined = std.text.join(list, ",")
+            "[$joined]"
+        } else if private != "" && key == private && hide {
+            if trace.redact && string_of(raw) is .Some(secret) {
+                if secret.len >= 4u64 && !trace.known.contains(secret) { trace.known.push(secret.clone()) }
+            }
+            q(trace_hidden())
+        } else { raw.clone() }
+        let name = q(key)
+        fields.push("$name:$value")
+    }
+    let args = std.text.join(fields, ",")
+    "{$args}"
+}
+
+priv struct TraceState { url: str, title: str, baseline: Option<Baseline> }
+priv struct TraceSpan { timestamp: str, started: u64, before: TraceState }
+priv struct TraceCapture { input: Option<str>, snapshot: Option<str>, steps: Vec<str> }
+
+priv fn trace_no_page() -> TraceState { TraceState { url: "null", title: "null", baseline: .None } }
+
+priv fn trace_page(mut browser: Browser, baseline: Option<Baseline>) -> TraceState needs { std.sys.Clock } {
+    let previous = browser.deadline
+    browser.deadline = std.sys.Clock.now() + 200000000u64
+    let info = match page_info(mut browser) {
+        .Ok(value) => "{$value}"
+        .Err(_) => "{}"
+    }
+    browser.deadline = previous
+    let url = at(info, ["url"]) ?? if browser.url == "" { "null" } else { q(browser.url) }
+    TraceState { url: move url, title: at(info, ["title"]) ?? "null", baseline: baseline.clone() }
+}
+
+priv fn trace_server_page(mut server: Server) -> TraceState needs { std.sys.Clock } {
+    let open = move server.browser
+    let .Some(browser) = move open else {
+        server.browser = .None
+        return trace_no_page()
+    }
+    let state = trace_page(mut browser, server.baseline)
+    server.browser = .Some(move browser)
+    move state
+}
+
+priv fn trace_safe(trace: RunTrace, value: str, structured: bool, schema: bool) -> str {
+    if trace.redact { trace_sanitize(value, trace.known, structured, schema) } else { value.clone() }
+}
+
+priv fn trace_fields(trace: RunTrace, action: str, input: str, span: TraceSpan, after: TraceState, reply: Answer,
+    snapshot: Option<str>, steps: str) -> str needs { std.sys.Clock }
+{
+    let timestamp = q(span.timestamp)
+    let duration = (std.sys.Clock.now() - span.started + 500000u64) / 1000000u64
+    let name = q(action)
+    let safe_input = trace_safe(trace, input, false, true)
+    let outcome = trace_safe(trace, at(reply.text, ["outcome"]) ?? "null", false, true)
+    let error = if reply.failed {
+        at(reply.text, ["error"]) ?? q(reply.text)
+    } else { at(reply.text, ["outcome", "evidence", "reason"]) ?? "null" }
+    let safe_error = trace_safe(trace, error, false, false)
+    let snapshot_error = trace_safe(trace, at(reply.text, ["snapshotError"]) ?? "null", false, false)
+    let observation: Option<str> = if snapshot is .Some(fields) {
+        let url = after.url
+        let title = after.title
+        .Some("{\"session\":\"default\",\"url\":$url,\"title\":$title,$fields}")
+    } else { at(reply.text, ["snapshot"]) }
+    let saw = if observation is .Some(value) {
+        trace_safe(trace, value, false, false)
+    } else if reply.failed {
+        "null"
+    } else if action == "text" {
+        let text = trace_safe(trace, q(reply.text), false, false)
+        "{\"text\":$text}"
+    } else if action == "eval" {
+        let value = if !trace.include_values || get_str(input, ["expression"]) == .Some(trace_hidden()) {
+            q(trace_hidden())
+        } else { trace_safe(trace, at(reply.text, ["value"]) ?? "null", true, false) }
+        "{\"value\":$value}"
+    } else if action == "console" || action == "network" {
+        trace_safe(trace, reply.text, false, false)
+    } else { "null" }
+    let before = span.before
+    let url_before = trace_safe(trace, before.url, false, false)
+    let url_after = trace_safe(trace, after.url, false, false)
+    let title_before = trace_safe(trace, before.title, false, false)
+    let title_after = trace_safe(trace, after.title, false, false)
+    let navigated = before.url != "null" && after.url != "null" && before.url != after.url
+    let changed = "null"
+    if observation is .Some(_) && before.baseline is .Some(previous) && after.baseline is .Some(current) {
+        if previous.interactive == current.interactive && previous.page == current.page {
+            let differs = previous.lines != current.lines
+            changed = "$differs"
+        }
+    }
+    "\"timestamp\":$timestamp,\"durationMs\":$duration,\"action\":$name,\"input\":$safe_input,\"outcome\":$outcome,\"error\":$safe_error,\"snapshotError\":$snapshot_error,\"saw\":$saw,\"changes\":{\"urlBefore\":$url_before,\"urlAfter\":$url_after,\"navigated\":$navigated,\"titleBefore\":$title_before,\"titleAfter\":$title_after,\"snapshotChanged\":$changed$steps}"
+}
+
+priv fn trace_record(mut trace: RunTrace, fields: str, reply: Answer) -> Result<(), str>
+    needs { std.sys.Fs }
+{
+    if at(reply.text, ["outcome"]) is .Some(_) { trace.actions = trace.actions + 1u64 }
+    let status = get_str(reply.text, ["outcome", "status"]) ?? if reply.failed { "failed" } else { "succeeded" }
+    if status == "uncertain" { trace.uncertain = trace.uncertain + 1u64 }
+    else if status == "failed" { trace.failed = trace.failed + 1u64 }
+    else { trace.succeeded = trace.succeeded + 1u64 }
+    let index = trace.events.len() + 1u64
+    trace.events.push("{\"step\":$index,\"session\":\"default\",$fields}")
+    trace_flush(trace, "null")
+}
+
+test "trace scrubs credentials, tokens, headers and private keys" {
+    let known: Vec<str> = Vec.new()
+    known.push("known")
+    known.push("known-value")
+    let raw = std.text.join([
+        "https://example-user@example.invalid/?%61ccess_token=query-value&q=keep&code=oauth-value",
+        "Authorization: Bearer header-value", "Bearer bearer-value",
+        "eyJaaa.eyJbbb.sig sk-example pk_live_example sk_live_example ghp_example gho_example ghu_example ghs_example",
+        "github_pat_example xoxb-example AKIA1234567890123456 AIzaabcdefghijklmnopqrstuvwxyz123456789",
+        "Cookie: foo=cookie-value", "Set-Cookie: bar=set-cookie-value",
+        r#"{"cookie":"json-cookie-value","keep":"ok"}"#,
+        "password=\"some password\" token=bare-token secret=bare-secret api_key=bare-key",
+        "-----BEGIN PRIVATE KEY-----", "private-material", "-----END PRIVATE KEY-----", "known-value known",
+    ], "\n")
+    let scrubbed = trace_scrub(raw, known)
+    for private in ["example-user", "query-value", "oauth-value", "header-value", "bearer-value", "eyJaaa",
+        "sk-example", "pk_live_example", "sk_live_example", "ghp_example", "gho_example", "ghu_example", "ghs_example",
+        "github_pat_example", "xoxb-example", "AKIA1234", "AIza", "cookie-value", "some password", "bare-token",
+        "bare-secret", "bare-key", "private-material", "known"] {
+        assert !scrubbed.contains(private)
+    }
+    assert scrubbed.contains("https://[REDACTED]@example.invalid/?%61ccess_token=[REDACTED]&q=keep")
+    assert scrubbed.contains(r#"{"cookie":"[REDACTED]","keep":"ok"}"#)
+    assert scrubbed.ends_with("[REDACTED] [REDACTED]")
+    assert trace_scrub("", known) == ""
+}
+
+test "trace hides private inputs and gates eval results" {
+    let trace = RunTrace {
+        path: "", started: "", redact: true, include_values: false, known: Vec.new(), events: Vec.new(),
+        actions: 0u64, succeeded: 0u64, failed: 0u64, uncertain: 0u64,
+    }
+    let batch = trace_input(mut trace, "batch", r#"{"steps":[{"action":"fill","value":"fill-value"},{"action":"type","text":"type-value"}]}"#)
+    assert batch == r#"{"steps":[{"action":"fill","value":"[REDACTED]"},{"action":"type","text":"[REDACTED]"}]}"#
+    assert trace_safe(trace, q("fill-value type-value"), false, false) == q("[REDACTED] [REDACTED]")
+    assert trace_input(mut trace, "eval", r#"{"expression":"return a secret"}"#) == r#"{"expression":"[REDACTED]"}"#
+    trace.include_values = true
+    assert trace_input(mut trace, "type", r#"{"text":"allowed"}"#) == r#"{"text":"allowed"}"#
+    assert trace_input(mut trace, "eval", r#"{"expression":"document.CoOkIe"}"#) == r#"{"expression":"[REDACTED]"}"#
+    let data = r#"{"\u0074oken":"opaque","cookies":[42],"ok":[true,"key=keep"]}"#
+    assert trace_safe(trace, data, true, false) == r#"{"token":"[REDACTED]","cookies":"[REDACTED]","ok":[true,"key=keep"]}"#
+    trace.redact = false
+    assert trace_input(mut trace, "eval", r#"{"expression":"document.cookie"}"#) == r#"{"expression":"document.cookie"}"#
+    assert trace_safe(trace, data, true, false) == data
+    trace.include_values = false
+    assert trace_input(mut trace, "type", r#"{"text":"never-remember"}"#) == r#"{"text":"[REDACTED]"}"#
+    assert !trace.known.contains("never-remember")
+}

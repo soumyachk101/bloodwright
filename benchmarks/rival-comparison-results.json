@@ -1,0 +1,259 @@
+{
+  "metadata": {
+    "date": "2026-12-31T13:26:44.050Z",
+    "browser": "Google Chrome for Testing 156.0.8078.47",
+    "browserSha256": "230f0db8c5086182f46c59c867c0d461eb525d6552dfad226ea6b4d9ec249db2",
+    "commit": "374acc6bf97d75b17dc064ef2b21d3982050f336",
+    "modifiedFiles": false,
+    "node": "v22.12.0",
+    "playwright": "1.66.1",
+    "os": "linux 6.8.0-1060-aws",
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "cores": 4,
+    "memoryGiB": 16,
+    "runs": 7,
+    "method": "MCP: wall time of the tool calls, fresh server per trial, peak PSS and summed RSS of the server and browser tree. direct-warm idles 800 ms untimed while its browser starts. Runner: wall time of the whole process, 4 workers. Arms alternate each round; values are medians; any failed assertion aborts the run."
+  },
+  "results": [
+    {
+      "workload": "dashboard",
+      "arm": "direct",
+      "medianMs": 264,
+      "peakPssMiB": 213,
+      "peakRssMiB": 761,
+      "runsMs": [
+        385,
+        242,
+        295,
+        377,
+        256,
+        251,
+        264
+      ]
+    },
+    {
+      "workload": "dashboard",
+      "arm": "direct-warm",
+      "medianMs": 100,
+      "peakPssMiB": 213,
+      "peakRssMiB": 760,
+      "runsMs": [
+        100,
+        81,
+        118,
+        110,
+        88,
+        77,
+        103
+      ]
+    },
+    {
+      "workload": "dashboard",
+      "arm": "playwright",
+      "medianMs": 584,
+      "peakPssMiB": 284,
+      "peakRssMiB": 838,
+      "runsMs": [
+        805,
+        559,
+        577,
+        557,
+        584,
+        592,
+        685
+      ]
+    },
+    {
+      "workload": "store",
+      "arm": "direct",
+      "medianMs": 319,
+      "peakPssMiB": 211,
+      "peakRssMiB": 756,
+      "runsMs": [
+        330,
+        279,
+        509,
+        319,
+        325,
+        318,
+        315
+      ]
+    },
+    {
+      "workload": "store",
+      "arm": "direct-warm",
+      "medianMs": 117,
+      "peakPssMiB": 207,
+      "peakRssMiB": 749,
+      "runsMs": [
+        109,
+        134,
+        109,
+        115,
+        153,
+        132,
+        117
+      ]
+    },
+    {
+      "workload": "store",
+      "arm": "playwright",
+      "medianMs": 754,
+      "peakPssMiB": 285,
+      "peakRssMiB": 837,
+      "runsMs": [
+        707,
+        775,
+        914,
+        754,
+        772,
+        747,
+        700
+      ]
+    },
+    {
+      "workload": "enterprise-500",
+      "arm": "direct",
+      "medianMs": 541,
+      "peakPssMiB": 277,
+      "peakRssMiB": 829,
+      "runsMs": [
+        575,
+        564,
+        536,
+        529,
+        541,
+        532,
+        548
+      ]
+    },
+    {
+      "workload": "enterprise-500",
+      "arm": "direct-warm",
+      "medianMs": 397,
+      "peakPssMiB": 276,
+      "peakRssMiB": 827,
+      "runsMs": [
+        404,
+        394,
+        384,
+        381,
+        410,
+        398,
+        397
+      ]
+    },
+    {
+      "workload": "enterprise-500",
+      "arm": "playwright",
+      "medianMs": 898,
+      "peakPssMiB": 346,
+      "peakRssMiB": 904,
+      "runsMs": [
+        1021,
+        928,
+        888,
+        898,
+        854,
+        890,
+        913
+      ]
+    },
+    {
+      "workload": "warm-loop",
+      "arm": "direct",
+      "medianMs": 519,
+      "peakPssMiB": 241,
+      "peakRssMiB": 797,
+      "runsMs": [
+        510,
+        501,
+        736,
+        519,
+        530,
+        705,
+        478
+      ]
+    },
+    {
+      "workload": "warm-loop",
+      "arm": "direct-warm",
+      "medianMs": 355,
+      "peakPssMiB": 241,
+      "peakRssMiB": 797,
+      "runsMs": [
+        351,
+        330,
+        355,
+        357,
+        369,
+        409,
+        320
+      ]
+    },
+    {
+      "workload": "warm-loop",
+      "arm": "playwright",
+      "medianMs": 1033,
+      "peakPssMiB": 322,
+      "peakRssMiB": 883,
+      "runsMs": [
+        971,
+        1012,
+        1183,
+        1165,
+        1033,
+        1292,
+        1006
+      ]
+    },
+    {
+      "workload": "runner-40",
+      "arm": "bloodwright",
+      "medianMs": 1740,
+      "peakPssMiB": 820,
+      "peakRssMiB": 3366,
+      "runsMs": [
+        1945,
+        1605,
+        1740,
+        1641,
+        1914,
+        1617,
+        1911
+      ]
+    },
+    {
+      "workload": "runner-40",
+      "arm": "bloodwright --share-browser",
+      "medianMs": 2443,
+      "peakPssMiB": 559,
+      "peakRssMiB": 1689,
+      "runsMs": [
+        2605,
+        2547,
+        2270,
+        2312,
+        2423,
+        2443,
+        2500
+      ]
+    },
+    {
+      "workload": "runner-40",
+      "arm": "playwright test",
+      "medianMs": 8005,
+      "peakPssMiB": 1422,
+      "peakRssMiB": 4628,
+      "runsMs": [
+        8335,
+        7977,
+        8005,
+        8149,
+        7883,
+        8366,
+        7817
+      ]
+    }
+  ]
+}

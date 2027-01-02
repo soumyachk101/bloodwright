@@ -25,6 +25,8 @@ venv/
 .ruff_cache/
 build/
 dist/
+/packages/bloodwright/native/
+/python/bloodwright/_native/
 coverage/
 test-results/
 playwright-report/

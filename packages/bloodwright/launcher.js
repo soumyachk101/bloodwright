@@ -1,13 +1,16 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { constants } from 'node:fs';
-import { access, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { accessSync, constants, readFileSync } from 'node:fs';
+import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, isAbsolute, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { findHeadlessShell } from './playwright-cache.js';
 import { loadPeer } from './playwright-peer.js';
 
 const windows = process.platform === 'win32';
+const require = createRequire(import.meta.url);
 const sensitiveEnv = /(?:^|_)(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?|AUTH|PRIVATE|COOKIE|SESSION_ID)(?:$|_)|^(?:AWS_|OPENAI_|ANTHROPIC_|GEMINI_|GITHUB_|PYPI_|DATABASE_URL$)/i;
 
 /** @param {NodeJS.ProcessEnv} overrides */
@@ -107,18 +110,75 @@ async function isExecutable(path) {
   }
 }
 
-async function findBinary(name, env) {
+async function findBinary(name, env, skipNpmLauncher = false) {
   if (name.includes('/') || (windows && name.includes('\\'))) {
     const path = resolve(name);
     return await isExecutable(path) ? path : undefined;
   }
   for (const directory of (env.PATH ?? env.Path ?? '').split(delimiter).filter(isAbsolute)) {
     const path = resolve(directory, windows && !name.endsWith('.exe') ? name + '.exe' : name);
-    if (await isExecutable(path)) return path;
+    if (!await isExecutable(path)) continue;
+    if (skipNpmLauncher) {
+      const target = await realpath(path).catch(() => undefined);
+      if (!target || target.endsWith(sep + join('@context-dot-dev', 'blood-browser', 'launcher.cjs'))) continue;
+    }
+    return path;
   }
 }
 
-export async function discoverBrowser({ engine = 'auto', executablePath, channel, env = {} } = {}) {
+async function findPairedBloodBrowser() {
+  const name = '@context-dot-dev/blood-browser';
+  let manifest;
+  try {
+    const paired = require.resolve(name + '/package.json');
+    manifest = require.resolve(name + '-' + process.platform + '-' + process.arch + '/package.json', {
+      paths: [dirname(paired)],
+    });
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    return;
+  }
+  const binary = join(dirname(manifest), 'bin', windows ? 'blood-browser.exe' : 'blood-browser');
+  if (await isExecutable(binary)) return binary;
+}
+
+/** Blood Browser itself, never the npm launcher, which doesn't pass on a debugging pipe. */
+export async function findBloodBrowser(env = process.env, searchInstalled = true) {
+  for (const name of bloodNames) {
+    const path = await findBinary(name, env, true);
+    if (path) return path;
+  }
+  if (!searchInstalled) return;
+  const paired = await findPairedBloodBrowser();
+  if (paired) return paired;
+  if (!windows && isAbsolute(env.HOME ?? '')) {
+    const local = join(env.HOME, '.local', 'bin', 'blood-browser');
+    if (await isExecutable(local)) return local;
+  }
+}
+
+/**
+ * Ubuntu and some hardened kernels let only approved browsers, such as an installed Google Chrome, create the user
+ * namespaces that the sandbox needs. `chrome-headless-shell` exits at launch there unless its sandbox is off.
+ */
+function sandboxRestricted() {
+  if (process.platform !== 'linux') return false;
+  const setting = name => {
+    try { return readFileSync('/proc/sys/' + name, 'utf8').trim(); } catch { return; }
+  };
+  return setting('kernel/apparmor_restrict_unprivileged_userns') === '1' || setting('kernel/unprivileged_userns_clone') === '0'
+    || setting('user/max_user_namespaces') === '0';
+}
+
+const extensionSwitch = /^--(?:load-extension|disable-extensions-except)=/;
+
+/**
+ * Headless launches prefer `chrome-headless-shell`, as Playwright does. A named profile and extensions keep
+ * the full browser: the shell has no extensions, and an older build can discard a newer browser's profile data.
+ */
+export async function discoverBrowser({
+  engine = 'auto', executablePath, channel, headless = true, profile, args = [], chromiumSandbox, env = {},
+} = {}) {
   if (!['auto', 'blood', 'chromium'].includes(engine)) throw new Error('Unknown browser engine');
   const searchEnv = { ...process.env, ...env };
   if (channel !== undefined && executablePath === undefined) {
@@ -132,12 +192,38 @@ export async function discoverBrowser({ engine = 'auto', executablePath, channel
     const kind = /^blood-browser(?:\.exe)?$/i.test(basename(path)) ? 'blood' : 'chromium';
     return { executablePath: path, engine: engine === 'auto' ? kind : engine };
   }
-  for (const kind of engine === 'auto' ? ['blood', 'chromium'] : [engine]) {
-    for (const name of kind === 'blood' ? bloodNames : chromiumNames) {
-      const path = await findBinary(name, searchEnv);
-      if (path) return { executablePath: path, engine: kind };
-    }
+  if (engine !== 'chromium') {
+    const path = await findBloodBrowser(searchEnv, !Object.hasOwn(env, 'PATH') && !Object.hasOwn(env, 'Path'));
+    if (path) return { executablePath: path, engine: 'blood' };
   }
+  if (engine !== 'blood') {
+    const shell = headless ? findHeadlessShell(searchEnv) : undefined;
+    const sandboxed = chromiumSandbox !== false && !args.includes('--no-sandbox');
+    if (shell && profile === undefined && !args.some(arg => extensionSwitch.test(arg)) && !(sandboxed && sandboxRestricted())) {
+      return { executablePath: shell, engine: 'chromium' };
+    }
+    for (const name of chromiumNames) {
+      const path = await findBinary(name, searchEnv);
+      if (path) return { executablePath: path, engine: 'chromium' };
+    }
+    if (shell) return { executablePath: shell, engine: 'chromium' };
+  }
+  throw new Error('No supported browser found; install one or set BLOODWRIGHT_BROWSER_PATH');
+}
+
+/** The full browser, which also runs headed, or the headless shell when that is all there is. Playwright's `executablePath()` is synchronous, so this search is too. */
+export function browserPath({ engine = 'auto', executablePath, env = {} } = {}) {
+  const searchEnv = { ...process.env, ...env };
+  const find = name => (isAbsolute(name) ? [name] : (searchEnv.PATH ?? searchEnv.Path ?? '').split(delimiter).map(directory => join(directory, name)))
+    .find(path => { try { accessSync(path, constants.X_OK); return true; } catch { return false; } });
+  const given = executablePath ?? searchEnv.BLOODWRIGHT_BROWSER_PATH;
+  const names = given !== undefined ? [given] : [...engine === 'chromium' ? [] : bloodNames, ...engine === 'blood' ? [] : chromiumNames];
+  for (const name of names) {
+    const path = find(name);
+    if (path) return path;
+  }
+  const shell = given === undefined && engine !== 'blood' ? findHeadlessShell(searchEnv) : undefined;
+  if (shell) return shell;
   throw new Error('No supported browser found; install one or set BLOODWRIGHT_BROWSER_PATH');
 }
 
@@ -184,20 +270,32 @@ function featureName(feature) {
 }
 
 // Chromium reads only the last --enable-features and --disable-features, so pass each once.
+// A feature the caller names overrides the default for it, in either direction; when the
+// caller names it both ways, the last mention wins, matching Chromium's last-switch rule.
 function mergeFeatures(defaults, args) {
-  const enabled = features(args, 'enable');
-  const overridden = new Set(enabled.map(featureName));
+  const requested = new Map();
+  for (const flag of args) {
+    const kind = flag.startsWith('--enable-features=') ? 'enable'
+      : flag.startsWith('--disable-features=') ? 'disable' : undefined;
+    if (kind) for (const name of features([flag], kind)) requested.set(featureName(name), kind);
+  }
   const merged = Object.entries({
-    enable: [...features(defaults, 'enable'), ...enabled],
-    disable: [...features(defaults, 'disable').filter(name => !overridden.has(featureName(name))), ...features(args, 'disable')],
+    enable: [...features(defaults, 'enable').filter(name => requested.get(featureName(name)) !== 'disable'),
+      ...features(args, 'enable').filter(name => requested.get(featureName(name)) === 'enable')],
+    disable: [...features(defaults, 'disable').filter(name => requested.get(featureName(name)) !== 'enable'),
+      ...features(args, 'disable').filter(name => requested.get(featureName(name)) === 'disable')],
   }).flatMap(([kind, names]) => names.length ? ['--' + kind + '-features=' + [...new Map(names.map(name => [featureName(name), name])).values()].join(',')] : []);
   const others = flags => flags.filter(flag => !featureSwitch.test(flag));
   return [...others(defaults), ...merged, ...others(args)];
 }
 
+// Places a launched profile where the CLI daemon can find and remove it after a crash.
+export const profileParent = Symbol('profileParent');
+export const trackedProfileEnv = 'BLOODWRIGHT_TRACKED_PROFILE';
+
 export function launchArgs(engine, profile, {
   headless = true, args = [], lowMemory = true, chromiumSandbox, ignoreDefaultArgs = false, proxy,
-  autoplay = false, muteAudio = false,
+  autoplay = false, muteAudio = false, isolateSites = false,
 } = {}, pipe = false) {
   if (typeof ignoreDefaultArgs !== 'boolean' && !Array.isArray(ignoreDefaultArgs)) {
     throw new TypeError('ignoreDefaultArgs must be a boolean or an array of flags');
@@ -220,6 +318,7 @@ export function launchArgs(engine, profile, {
     ...(engine === 'chromium' ? mediaArgs(autoplay, muteAudio) : []),
     ...(engine !== 'chromium' ? [...args, ...defaults(['about:blank'])] : mergeFeatures(defaults([
       ...(headless ? ['--headless=new', ...chromiumHeadlessFlags] : []),
+      ...(isolateSites ? ['--site-per-process'] : []),
       '--no-first-run', '--no-default-browser-check',
       ...chromiumAutomationFlags,
       ...(opensPage(args) ? [] : ['--no-startup-window']),
@@ -236,13 +335,20 @@ export function operationTimeout(timeout = 30_000) {
   return timeout;
 }
 
+/** Like `AbortSignal.timeout`, which Node 22 can garbage collect inside `AbortSignal.any` so that it never fires. */
+export function timeoutSignal(milliseconds) {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')), milliseconds).unref();
+  return controller.signal;
+}
+
 function localEndpoint(port, path) {
   const number = Number(port);
   if (!Number.isInteger(number) || number < 1 || number > 65535 || !/^\/devtools\/browser\/[\w-]+$/.test(path)) return;
   return 'ws://127.0.0.1:' + number + path;
 }
 
-function signalProcess(child, signal, group = false) {
+export function signalProcess(child, signal, group = false) {
   if (!child.pid) return;
   try {
     if (group && !windows) process.kill(-child.pid, signal);
@@ -281,7 +387,7 @@ async function groupAlive(pid) {
   return process.platform !== 'linux' || linuxGroupHasLiveProcesses(pid);
 }
 
-async function groupExitsWithin(pid, ms) {
+export async function groupExitsWithin(pid, ms) {
   const deadline = performance.now() + ms;
   while (await groupAlive(pid)) {
     const remaining = deadline - performance.now();
@@ -317,30 +423,54 @@ async function launchLocal(options, pipeTransport, signal) {
   signal?.throwIfAborted();
   const browser = await discoverBrowser(options);
   signal?.throwIfAborted();
-  const profile = await mkdtemp(join(tmpdir(), 'bloodwright-'));
+  const parent = options[profileParent];
+  const persistentProfile = Boolean(options.profile);
+  const directory = persistentProfile ? undefined
+    : await mkdtemp(parent ? join(parent, 'chromium-' + process.pid + '-') : join(tmpdir(), 'bloodwright-'));
+  // The daemon's crash cleanup expects the profile inside its own directory.
+  const profile = persistentProfile ? resolve(options.profile) : parent ? join(directory, 'profile') : directory;
+  const cleanupProfile = async () => {
+    if (directory !== undefined) await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  };
+  const readPort = () => readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(error => {
+    if (!['ENOENT', 'EBUSY'].includes(error.code)) throw error;
+    return '';
+  });
   let child;
   let startupPage;
+  let previousPort;
   try {
+    if (persistentProfile) {
+      await mkdir(profile, { recursive: true, mode: 0o700 });
+      if (!pipeTransport) previousPort = await readPort();
+    } else if (parent) await mkdir(profile, { mode: 0o700 });
     signal?.throwIfAborted();
-    // Chromium exits when this pipe closes, so it cannot outlive a killed or crashed parent.
+    // The pipe lets Chromium exit when its parent goes away.
     const lifecyclePipe = browser.engine === 'chromium' && !pipeTransport;
     const flags = launchArgs(browser.engine, profile, options, pipeTransport);
     // Blood Browser's own `about:blank` does not count; only a page the caller asked for does.
     startupPage = browser.engine === 'chromium' ? !flags.includes('--no-startup-window') : opensPage(options.args);
     child = spawn(browser.executablePath, lifecyclePipe ? ['--remote-debugging-pipe', ...flags] : flags, {
-      env: browserEnvironment(options.env),
+      env: browserEnvironment({
+        ...options.env,
+        ...(process.platform === 'linux' && parent && !persistentProfile ? { [trackedProfileEnv]: profile } : {}),
+      }),
       stdio: ['ignore', 'ignore', 'pipe', ...(lifecyclePipe || pipeTransport ? ['pipe', 'pipe'] : [])],
       detached: !windows,
       windowsHide: true,
     });
   } catch (error) {
-    await rm(profile, { recursive: true, force: true });
+    await cleanupProfile();
     throw error;
   }
   let spawnError;
+  let gracefulShutdown = false;
+  const destroyStreams = () => {
+    for (const stream of child.stdio) stream?.destroy();
+  };
   const exited = new Promise(resolve => {
     function finish() {
-      for (const stream of child.stdio) stream?.destroy();
+      if (!gracefulShutdown) destroyStreams();
       resolve();
     }
     child.once('exit', finish);
@@ -367,12 +497,19 @@ async function launchLocal(options, pipeTransport, signal) {
     if (advertised) announce();
   });
   let cleanup;
-  function close() {
+  function close(graceful = false) {
     return cleanup ??= (async () => {
+      gracefulShutdown = graceful;
       try {
+        if (graceful) {
+          const deadline = performance.now() + 4000;
+          if (await exitsWithin(exited, 4000)
+            && (windows || !child.pid || await groupExitsWithin(child.pid, Math.max(0, deadline - performance.now())))) return;
+        }
         if (pipeTransport) for (const stream of pipes) stream.destroy();
         if (child.pid && !windows) {
-          let grace = 4000;
+          // Temporary profiles need to be cleaned before an interrupted test worker is reaped.
+          let grace = process.platform === 'linux' && !persistentProfile ? 750 : 4000;
           // Google Chrome's Linux wrapper keeps `cat` helpers in the group, and it stalls on exit if they die first.
           if (process.platform === 'linux') {
             const started = performance.now();
@@ -393,7 +530,8 @@ async function launchLocal(options, pipeTransport, signal) {
         }
         if (!await exitsWithin(exited, 4000)) throw new Error('Browser did not exit');
       } finally {
-        await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+        if (gracefulShutdown) destroyStreams();
+        await cleanupProfile();
       }
     })();
   }
@@ -403,7 +541,7 @@ async function launchLocal(options, pipeTransport, signal) {
       await once(child, 'spawn');
       signal?.throwIfAborted();
       const [pipeIn, pipeOut] = pipes;
-      return { pid: child.pid, pipeIn, pipeOut, close, startupPage };
+      return { child, pid: child.pid, pipeIn, pipeOut, close, startupPage, persistentProfile, engine: browser.engine };
     }
     while (performance.now() < deadline) {
       signal?.throwIfAborted();
@@ -411,13 +549,10 @@ async function launchLocal(options, pipeTransport, signal) {
       if (child.exitCode !== null || child.signalCode !== null) {
         throw new Error('Browser exited before its DevTools endpoint was ready');
       }
-      const activePort = await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(error => {
-        if (!['ENOENT', 'EBUSY'].includes(error.code)) throw error;
-        return '';
-      });
+      const activePort = await readPort();
       const [port, path = ''] = activePort.trim().split(/\r?\n/);
-      const endpoint = localEndpoint(port, path) ?? advertised;
-      if (endpoint) return { endpoint, pid: child.pid, close, startupPage };
+      const endpoint = (activePort !== previousPort ? localEndpoint(port, path) : undefined) ?? advertised;
+      if (endpoint) return { endpoint, child, pid: child.pid, close, startupPage, persistentProfile, engine: browser.engine };
       const poll = new AbortController();
       await Promise.race([
         announced,

@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import fs, { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import fs, { access, chmod, copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { chromium, devices } from 'bloodwright-core/compat';
 import { CDPClient, connectDirect, launchDirect } from 'bloodwright-core/direct';
 import { launch } from '../launch.js';
-import { browserEnvironment, discoverBrowser, launchArgs, launchBrowser, linuxGroupHasLiveProcesses } from '../launcher.js';
+import { browserEnvironment, browserPath, discoverBrowser, launchArgs, launchBrowser, linuxGroupHasLiveProcesses, timeoutSignal } from '../launcher.js';
+import { pauseStorage } from './fixtures/pause-storage.js';
 
 const executablePath = process.env.BLOODWRIGHT_TEST_CHROME;
 const chromeTest = { skip: !executablePath && 'Set BLOODWRIGHT_TEST_CHROME for live Chrome tests', timeout: 30_000 };
@@ -71,7 +75,7 @@ test('discovers Blood first, supports Chromium and explicit overrides, rejects m
     await writeFile(path, '');
     await chmod(path, 0o700);
   }
-  const env = { PATH: dir, BLOODWRIGHT_BROWSER_PATH: undefined };
+  const env = { PATH: dir, BLOODWRIGHT_BROWSER_PATH: undefined, PLAYWRIGHT_BROWSERS_PATH: join(dir, 'cache') };
   assert.deepEqual(await discoverBrowser({ env }), { executablePath: blood, engine: 'blood' });
   assert.deepEqual(await discoverBrowser({ engine: 'chromium', env }), { executablePath: chrome, engine: 'chromium' });
   assert.deepEqual(await discoverBrowser({ env: { ...env, BLOODWRIGHT_BROWSER_PATH: chrome } }),
@@ -82,6 +86,95 @@ test('discovers Blood first, supports Chromium and explicit overrides, rejects m
   await assert.rejects(discoverBrowser({ env: { ...env, PATH: '' } }), /No supported browser/);
   await assert.rejects(discoverBrowser({ env: { ...env, PATH: relative(process.cwd(), dir) } }), /No supported browser/);
   await assert.rejects(discoverBrowser({ engine: 'unknown', env }), /Unknown browser engine/);
+});
+
+test('headless launches prefer the newest complete headless shell from the Playwright cache', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bloodwright-shell-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const windows = process.platform === 'win32';
+  const platform = { linux: process.arch === 'arm64' ? 'linux-arm64' : 'linux64',
+    darwin: process.arch === 'arm64' ? 'mac-arm64' : 'mac-x64', win32: 'win64' }[process.platform];
+  const cache = join(dir, 'cache');
+  const install = async (revision, complete = true) => {
+    const root = join(cache, 'chromium_headless_shell-' + revision);
+    const path = join(root, 'chrome-headless-shell-' + platform, 'chrome-headless-shell' + (windows ? '.exe' : ''));
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, '', { mode: 0o700 });
+    if (complete) await writeFile(join(root, 'INSTALLATION_COMPLETE'), '');
+    return path;
+  };
+  const chrome = join(dir, windows ? 'google-chrome.exe' : 'google-chrome');
+  await writeFile(chrome, '', { mode: 0o700 });
+  const env = { PATH: dir, BLOODWRIGHT_BROWSER_PATH: undefined, PLAYWRIGHT_BROWSERS_PATH: cache };
+  const discover = async options => (await discoverBrowser({ engine: 'chromium', env, chromiumSandbox: false, ...options })).executablePath;
+  assert.equal(await discover(), chrome);
+  await install(999);
+  const shell = await install(1260);
+  await install(1300, false);
+  assert.equal(await discover(), shell);
+  assert.equal(await discover({ headless: true }), shell);
+  for (const options of [{ headless: false }, { profile: dir }, { args: ['--load-extension=/ext'] }, { executablePath: chrome },
+    { env: { ...env, BLOODWRIGHT_BROWSER_PATH: chrome } }]) assert.equal(await discover(options), chrome);
+  if (!windows) assert.equal(browserPath({ engine: 'chromium', env }), chrome);
+  const restricted = process.platform === 'linux'
+    && (await readFile('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', 'utf8').catch(() => '')).trim() === '1';
+  if (restricted) {
+    assert.equal(await discover({ chromiumSandbox: undefined }), chrome);
+    assert.equal(await discover({ chromiumSandbox: undefined, args: ['--no-sandbox'] }), shell);
+  }
+  const shellOnly = { ...env, PATH: '' };
+  assert.equal(await discover({ env: shellOnly, profile: dir }), shell);
+  assert.equal(browserPath({ engine: 'chromium', env: shellOnly }), shell);
+  await assert.rejects(discover({ env: shellOnly, headless: false }), /No supported browser/);
+});
+
+test('discovers the paired native browser without using the npm launcher', async (t) => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'bloodwright-pair-')));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const windows = process.platform === 'win32';
+  const browserName = windows ? 'blood-browser.exe' : 'blood-browser';
+  const wrapper = join(dir, 'node_modules', '@context-dot-dev', 'blood-browser');
+  const platform = join(wrapper, 'node_modules', '@context-dot-dev', 'blood-browser-' + process.platform + '-' + process.arch);
+  const binary = join(platform, 'bin', browserName);
+  const chrome = join(dir, windows ? 'google-chrome.exe' : 'google-chrome');
+  await mkdir(join(platform, 'bin'), { recursive: true });
+  await writeFile(join(dir, 'package.json'), '{"type":"module"}');
+  await writeFile(join(wrapper, 'package.json'), '{}');
+  await writeFile(join(platform, 'package.json'), '{}');
+  for (const file of ['launcher.js', 'playwright-cache.js', 'playwright-peer.js']) {
+    await copyFile(new URL('../' + file, import.meta.url), join(dir, file));
+  }
+  for (const file of [binary, chrome]) await writeFile(file, '', { mode: 0o700 });
+  if (!windows) {
+    const shim = join(wrapper, 'launcher.cjs');
+    await writeFile(shim, '', { mode: 0o700 });
+    await symlink(shim, join(dir, browserName));
+  }
+  const { discoverBrowser: discover } = await import(pathToFileURL(join(dir, 'launcher.js')).href);
+  const previousPath = process.env.PATH;
+  t.after(() => {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+  });
+  process.env.PATH = dir;
+  const env = { HOME: dir, BLOODWRIGHT_BROWSER_PATH: undefined };
+  const chromium = { executablePath: chrome, engine: 'chromium' };
+  assert.deepEqual(await discover({ env }), { executablePath: binary, engine: 'blood' });
+  assert.deepEqual(await discover({ engine: 'chromium', env }), chromium);
+  assert.deepEqual(await discover({ executablePath: chrome, env: { ...env, BLOODWRIGHT_BROWSER_PATH: binary } }), chromium);
+  assert.deepEqual(await discover({ env: { ...env, BLOODWRIGHT_BROWSER_PATH: chrome } }), chromium);
+  for (const key of ['PATH', 'Path']) {
+    await assert.rejects(discover({ engine: 'blood', env: { ...env, [key]: dir } }), /No supported browser/);
+  }
+  await assert.rejects(discover({ executablePath: join(dir, 'missing'), env }), /not executable/);
+  await rm(binary);
+  assert.deepEqual(await discover({ env }), chromium);
+  if (!windows) {
+    const local = join(dir, '.local', 'bin', browserName);
+    await mkdir(join(dir, '.local', 'bin'), { recursive: true });
+    await writeFile(local, '', { mode: 0o700 });
+    assert.deepEqual(await discover({ env }), { executablePath: local, engine: 'blood' });
+  }
 });
 
 test('builds isolated launch flags with opt-out memory flags and rejects conflicts', () => {
@@ -221,6 +314,96 @@ test('launches Chrome, evaluates over direct CDP, and closes the owned process',
   await client.close();
   await assertExited(pid, profile);
   await assert.rejects(client.send('Browser.getVersion'), /closed/);
+});
+
+test('persistent CDP close lets Chromium and its helpers finish without cutting the pipe', {
+  skip: process.platform !== 'linux' && 'Requires a Linux process group and CDP pipe',
+  timeout: 15_000,
+}, async (t) => {
+  const profile = await mkdtemp(join(tmpdir(), 'bloodwright-graceful-'));
+  t.after(() => rm(profile, { recursive: true, force: true }));
+  const browser = join(profile, 'browser');
+  const leader = join(profile, 'leader');
+  const flushed = join(profile, 'flushed');
+  const helper = `
+    const fs = require('node:fs');
+    const timer = setInterval(() => {
+      if (!fs.existsSync(${JSON.stringify(leader)})) return;
+      clearInterval(timer);
+      setTimeout(() => fs.writeFileSync(${JSON.stringify(flushed)}, 'yes'), 100);
+    }, 10);
+  `;
+  await writeFile(browser, `#!/usr/bin/env node
+const fs = require('node:fs');
+const { spawn } = require('node:child_process');
+const input = fs.createReadStream(null, { fd: 3, autoClose: false, encoding: 'utf8' });
+let pending = '';
+input.on('data', chunk => {
+  pending += chunk;
+  let end;
+  while ((end = pending.indexOf('\\0')) !== -1) {
+    const { id, method } = JSON.parse(pending.slice(0, end));
+    pending = pending.slice(end + 1);
+    fs.writeSync(4, JSON.stringify({ id, result: {} }) + '\\0');
+    if (method !== 'Browser.close') continue;
+    fs.closeSync(4);
+    spawn(process.execPath, ['-e', ${JSON.stringify(helper)}], { stdio: 'ignore' }).unref();
+    setTimeout(() => {
+      fs.writeFileSync(${JSON.stringify(leader)}, input.readableEnded ? 'pipe closed' : 'pipe open');
+      process.exit(0);
+    }, 100);
+  }
+});
+`, { mode: 0o700 });
+  const client = await launchDirect({ executablePath: browser, engine: 'chromium', profile });
+  t.after(() => client.close());
+  await client.close();
+  assert.equal(await readFile(leader, 'utf8'), 'pipe open');
+  assert.equal(await readFile(flushed, 'utf8'), 'yes');
+});
+
+test('persistent CDP close saves localStorage from every page before Chrome quits', chromeTest, async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'bloodwright-storage-'));
+  const server = createServer((_, response) => response.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html>'));
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  const origins = ['127.0.0.1', 'localhost'].map(host => `http://${host}:${server.address().port}/`);
+  let client;
+  t.after(async () => {
+    await client?.close();
+    server.close();
+    await rm(profile, { recursive: true, force: true });
+  });
+  const visit = async (url, expression) => {
+    const { targetId } = await client.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await client.send('Target.attachToTarget', { targetId, flatten: true });
+    await client.send('Page.enable', {}, sessionId);
+    const loaded = new Promise(resolve => client.on('event', event => {
+      if (event.method === 'Page.loadEventFired' && event.sessionId === sessionId) resolve();
+    }));
+    await client.send('Page.navigate', { url }, sessionId);
+    await loaded;
+    return (await client.send('Runtime.evaluate', { expression }, sessionId)).result.value;
+  };
+  client = await launchDirect({ ...chromeOptions, profile });
+  // A page holding this much memory takes long enough to exit for Chrome to report it closed first.
+  const save = 'globalThis.held = Array.from({ length: 8 }, () => new Uint8Array(50 << 20).fill(1)); localStorage.setItem("kept", "saved-" + location.hostname)';
+  for (const url of origins) await visit(url, save);
+  const send = client.send.bind(client);
+  let saved;
+  client.send = async (method, ...rest) => {
+    if (method === 'Browser.close') {
+      const directory = join(profile, 'Default', 'Local Storage', 'leveldb');
+      const files = (await readdir(directory)).filter(name => /\.(log|ldb)$/.test(name));
+      const stored = (await Promise.all(files.map(name => readFile(join(directory, name), 'latin1')))).join('');
+      saved = origins.map(url => stored.includes('saved-' + new URL(url).hostname));
+    }
+    return send(method, ...rest);
+  };
+  await pauseStorage(profile, 20);
+  await client.close();
+  assert.deepEqual(saved, [true, true]);
+  client = await launchDirect({ ...chromeOptions, profile });
+  for (const url of origins) assert.equal(await visit(url, 'localStorage.getItem("kept")'), 'saved-' + new URL(url).hostname);
 });
 
 test('forced WebSocket transport launches and evaluates over direct CDP', chromeTest, async (t) => {
@@ -509,4 +692,76 @@ exec sleep 10
     }
     assert.deepEqual(denied, transient ? ['SIGTERM'] : ['SIGTERM', 'SIGKILL']);
   }
+});
+
+test('launchDirect falls back to WebSocket for Blood Browser shims that reject CDP pipe', {
+  skip: process.platform === 'win32' && 'Requires POSIX pipes',
+  timeout: 10_000,
+}, async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bloodwright-blood-shim-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const shim = join(dir, 'blood-browser');
+  await writeFile(shim, `#!/usr/bin/env node
+const crypto = require('node:crypto');
+const http = require('node:http');
+if (process.argv.includes('--remote-debugging-pipe')) process.exit(1);
+const server = http.createServer();
+server.on('upgrade', (req, socket) => {
+  const key = req.headers['sec-websocket-key'];
+  const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write(
+    'HTTP/1.1 101 Switching Protocols\\r\\n'
+    + 'Upgrade: websocket\\r\\n'
+    + 'Connection: Upgrade\\r\\n'
+    + 'Sec-WebSocket-Accept: ' + accept + '\\r\\n\\r\\n'
+  );
+  let buf = Buffer.alloc(0);
+  socket.on('data', chunk => {
+    buf = Buffer.concat([buf, chunk]);
+    while (buf.length >= 2) {
+      const masked = (buf[1] & 0x80) !== 0;
+      let len = buf[1] & 0x7f;
+      let offset = 2;
+      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); offset = 4; }
+      const maskOffset = offset;
+      if (masked) offset += 4;
+      if (buf.length < offset + len) return;
+      const payload = Buffer.from(buf.subarray(offset, offset + len));
+      if (masked) for (let i = 0; i < len; i++) payload[i] ^= buf[maskOffset + (i % 4)];
+      buf = buf.subarray(offset + len);
+      const { id } = JSON.parse(payload.toString('utf8'));
+      const reply = Buffer.from(JSON.stringify({ id, result: { product: 'BloodBrowser/0.1' } }));
+      const header = reply.length < 126 ? Buffer.from([0x81, reply.length])
+        : Buffer.from([0x81, 126, reply.length >> 8, reply.length & 0xff]);
+      socket.write(Buffer.concat([header, reply]));
+    }
+  });
+});
+server.listen(0, '127.0.0.1', () => {
+  process.stderr.write('DevTools listening on ws://127.0.0.1:' + server.address().port + '/devtools/browser/shim\\n');
+});
+`, { mode: 0o700 });
+  const client = await launchDirect({ executablePath: shim, timeout: 5_000 });
+  t.after(() => client.close());
+  assert.deepEqual(await client.send('Browser.getVersion'), { product: 'BloodBrowser/0.1' });
+  await client.close();
+  await assert.rejects(
+    launchDirect({ executablePath: shim, engine: 'blood', transport: 'pipe', timeout: 5_000 }),
+    /CDP pipe/,
+  );
+});
+
+test('a timeout combined with other signals still fires after garbage collection', async () => {
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc');
+  const lifetime = new AbortController();
+  let reason;
+  (() => {
+    const signal = AbortSignal.any([lifetime.signal, timeoutSignal(200)]);
+    signal.addEventListener('abort', () => { reason = signal.reason; }, { once: true });
+  })();
+  await delay(20);
+  collect();
+  await delay(400);
+  assert.equal(reason?.name, 'TimeoutError');
 });

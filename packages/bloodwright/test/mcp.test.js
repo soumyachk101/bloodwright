@@ -9,8 +9,10 @@ import { createInterface } from 'node:readline';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { connectDirect } from 'bloodwright-core';
 import { createMcpServer } from 'bloodwright-core/mcp';
 import manifest from 'bloodwright-core/package.json' with { type: 'json' };
+import { launchBrowser } from '../launcher.js';
 
 const cliPath = fileURLToPath(new URL('../cli.js', import.meta.url));
 const executablePath = process.env.BLOODWRIGHT_TEST_CHROME;
@@ -57,13 +59,26 @@ test('negotiates MCP, lists tools, and handles notifications and JSON-RPC errors
   const { result } = await rpc.request('tools/list');
   assert.deepEqual(result.tools.map(tool => tool.name), [
     'browser_open', 'browser_snapshot', 'browser_click', 'browser_fill', 'browser_type', 'browser_press',
-    'browser_hover', 'browser_select', 'browser_text', 'browser_eval', 'browser_screenshot', 'browser_tabs',
+    'browser_hover', 'browser_select', 'browser_text', 'browser_eval', 'browser_screenshot', 'browser_resize',
+    'browser_emulate_media', 'browser_tabs',
     'browser_new_tab', 'browser_switch_tab', 'browser_close_tab', 'browser_back', 'browser_forward',
-    'browser_reload', 'browser_wait', 'browser_close', 'browser_batch',
+    'browser_reload', 'browser_wait', 'browser_close', 'browser_run_trace_start', 'browser_run_trace_stop',
+    'browser_batch',
   ]);
   assert.deepEqual(result.tools[0].inputSchema.required, ['url']);
   assert.deepEqual(result.tools[0].inputSchema.properties.engine.enum, ['auto', 'blood', 'chromium']);
+  assert.equal(result.tools[0].inputSchema.properties.profile.type, 'string');
+  assert.equal(result.tools[0].inputSchema.properties.profile.maxLength, 4096);
+  assert.equal(result.tools[2].inputSchema.properties.force.type, 'boolean');
   assert.equal(result.tools.every(tool => tool.inputSchema.type === 'object' && tool.description), true);
+  assert.ok(JSON.stringify(result.tools).length < 13_000);
+  const { items } = result.tools.at(-1).inputSchema.properties.steps;
+  assert.deepEqual(items.required, ['action']);
+  assert.equal(items.properties.profile.type, 'string');
+  assert.equal(items.properties.force.type, 'boolean');
+  assert.deepEqual(items.properties.action.enum, [
+    'open', 'click', 'fill', 'type', 'press', 'hover', 'select', 'back', 'forward', 'reload', 'wait',
+  ]);
 
   rpc.notify('unknown-notification');
   assert.deepEqual((await rpc.request('unknown')).error, { code: -32601, message: 'Method not found' });
@@ -78,7 +93,11 @@ test('negotiates MCP, lists tools, and handles notifications and JSON-RPC errors
   assert.deepEqual(await rpc.read(), [{ jsonrpc: '2.0', id: 'batch', result: {} }]);
 
   assert.deepEqual(await rpc.call('browser_click', {}), {
-    isError: true, content: [{ type: 'text', text: 'Missing required tool argument: target' }],
+    isError: true, content: [{ type: 'text', text: JSON.stringify({
+      error: 'Missing required tool argument: target',
+      outcome: { status: 'failed', retrySafe: true,
+        evidence: { action: 'click', dispatched: false, reason: 'Missing required tool argument: target' } },
+    }) }],
   });
   assert.deepEqual(await rpc.call('browser_snapshot'), {
     isError: true, content: [{ type: 'text', text: 'No open session: default' }],
@@ -97,7 +116,7 @@ test('applies configurable defaults, preserves overrides, and closes sessions on
     input, output,
     defaults: {
       defaultSession: 'fixture', defaultTimeout: 100, defaultEngine: 'chromium',
-      defaultHeadless: false, defaultCdpUrl: 'http://localhost:9222',
+      defaultHeadless: false, defaultCdpUrl: 'http://localhost:9222', defaultProfile: 'default-profile',
     },
     sessionManager: {
       open(options) { calls.push(options); },
@@ -114,10 +133,13 @@ test('applies configurable defaults, preserves overrides, and closes sessions on
   await rpc.call('browser_open', { url: 'about:blank' });
   await rpc.call('browser_open', {
     url: 'about:blank', session: 'another', timeout: 0, engine: 'auto', headless: true, cdpUrl: 'http://localhost:9223',
+    profile: 'custom-profile',
   });
   assert.deepEqual(calls, [
-    { url: 'about:blank', session: 'fixture', timeout: 100, engine: 'chromium', headless: false, cdpUrl: 'http://localhost:9222' },
-    { url: 'about:blank', session: 'another', timeout: 0, engine: 'auto', headless: true, cdpUrl: 'http://localhost:9223' },
+    { url: 'about:blank', session: 'fixture', timeout: 100, engine: 'chromium', headless: false, cdpUrl: 'http://localhost:9222',
+      profile: 'default-profile' },
+    { url: 'about:blank', session: 'another', timeout: 0, engine: 'auto', headless: true, cdpUrl: 'http://localhost:9223',
+      profile: 'custom-profile' },
   ]);
   const evaluated = await rpc.call('browser_eval', { expression: 'fixture' });
   assert.deepEqual(JSON.parse(evaluated.content[0].text), { value: { count: '12345678901234567890', self: '[Circular]' } });
@@ -161,7 +183,10 @@ test('validates snapshot options and nested batch steps before dispatch', { time
     ['snapshot', { viewportOnly: 'true' }, /viewportOnly/],
     ['click', { target: 'button', snapshot: 'partial' }, /snapshot/],
     ['open', { url: 'about:blank', blockMedia: 1 }, /blockMedia/],
-    ['batch', { steps: Array.from({ length: 33 }, () => ({ action: 'wait', target: 0 })) }, /steps/],
+    ['resize', { width: 0, height: 844 }, /width/],
+    ['resize', { width: 390 }, /height/],
+    ['emulate_media', { colorScheme: 'sepia' }, /colorScheme/],
+    ['batch', { steps: Array.from({ length: 65 }, () => ({ action: 'wait', target: 0 })) }, /steps/],
     ['batch', { steps: [{ action: 'eval', expression: '1' }] }, /steps/],
     ['batch', { steps: [{ action: 'open', url: 'about:blank', session: 'other' }] }, /steps/],
     ['batch', { steps: [{ action: 'click' }] }, /steps/],
@@ -344,6 +369,59 @@ test('caps in-flight JSON-RPC requests across standalone lines and batches', { t
   assert.equal(calls, 17);
 });
 
+test('MCP attaches via HTTP CDP discovery without closing the external browser', {
+  skip: !executablePath && 'Set BLOODWRIGHT_TEST_CHROME for live Chrome tests',
+  timeout: 30_000,
+}, async (t) => {
+  const external = await launchBrowser({ executablePath, timeout: 10_000 });
+  t.after(() => external.close());
+  const cdpUrl = 'http://' + new URL(external.endpoint).host;
+  const dir = await mkdtemp(join(tmpdir(), 'bw-mcp-remote-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const fixture = createServer((_, response) => response
+    .writeHead(200, { 'Content-Type': 'text/html' })
+    .end('<!doctype html><title>Remote MCP</title><h1>External browser</h1>'));
+  t.after(() => fixture.close());
+  await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
+
+  const child = spawn(process.execPath, [cliPath, 'mcp', '--timeout', '10000'], {
+    env: { ...process.env, BLOODWRIGHT_DAEMON_DIR: join(dir, 'daemon'), BLOODWRIGHT_DRIVER: 'direct',
+      BLOODWRIGHT_BROWSER_PATH: join(dir, 'no-local-browser') },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const exited = once(child, 'close');
+  let stderr = '';
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  try {
+    const rpc = client(child.stdin, child.stdout);
+    await rpc.request('initialize', { protocolVersion: '2024-11-05' });
+    rpc.notify('notifications/initialized');
+    const opened = await rpc.call('browser_open', { url: 'http://127.0.0.1:' + fixture.address().port, cdpUrl });
+    assert.equal(opened.isError, undefined, opened.content[0].text);
+    assert.equal(JSON.parse(opened.content[0].text).title, 'Remote MCP');
+    const snapshot = await rpc.call('browser_snapshot');
+    assert.equal(snapshot.isError, undefined, snapshot.content[0].text);
+    assert.match(snapshot.content[0].text, /heading "External browser"/);
+    const closed = await rpc.call('browser_close');
+    assert.equal(JSON.parse(closed.content[0].text).closed, true);
+    assert.equal((await rpc.call('browser_snapshot')).isError, true);
+    child.stdin.end();
+    assert.deepEqual(await exited, [0, null], stderr);
+
+    const browser = await connectDirect(cdpUrl, { timeout: 5_000 });
+    try {
+      assert.ok((await browser.send('Browser.getVersion')).product);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await exited;
+    }
+  }
+});
+
 test('runs real Chrome MCP tools over CLI stdio and exits cleanly', {
   skip: !executablePath && 'Set BLOODWRIGHT_TEST_CHROME for live Chrome tests',
   timeout: 30_000,
@@ -388,6 +466,15 @@ test('runs real Chrome MCP tools over CLI stdio and exits cleanly', {
       steps: [{ action: 'fill', target: 'input', value: 'Batch' }], snapshot: 'diff',
     });
     assert.match(JSON.parse(fused.content[0].text).snapshot.text, /\+ .*value="Batch"/);
+
+    for (const colorScheme of ['light', 'dark']) {
+      await rpc.call('browser_resize', { width: 390, height: 844 });
+      await rpc.call('browser_emulate_media', { colorScheme });
+      const emulated = await rpc.call('browser_eval', {
+        expression: `innerWidth + "," + matchMedia("(prefers-color-scheme: ${colorScheme})").matches`,
+      });
+      assert.equal(JSON.parse(emulated.content[0].text).value, '390,true');
+    }
 
     const screenshot = await rpc.call('browser_screenshot');
     assert.equal(screenshot.content[0].type, 'image');

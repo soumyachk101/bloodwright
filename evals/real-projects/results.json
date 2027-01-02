@@ -1,0 +1,2482 @@
+{
+  "node": "v24.22.3",
+  "baselineBloodwrightCommit": "ac649f4700493e26a7a70e803a5cc50f48d9e2c3",
+  "methodology": {
+    "benchmark": {
+      "playwrightVersion": "Version 1.66.1",
+      "browser": {
+        "version": "Google Chrome for Testing 156.0.8078.47",
+        "sha256": "6f2e04620d330fd859ce493d53e7cfa4b258506f210a8b73f32c84115a33e9ce"
+      },
+      "workers": 2,
+      "retries": 0,
+      "runs": 1,
+      "note": "One measured trial per arm after warmup. All passing test IDs matched. See benchmarks/real-suites-setup.sh for local setup and audit configs."
+    },
+    "addedProjects": "Run sequentially, unmodified upstream Playwright specs and configs, two workers and zero retries on both runners, JSON reporter, one execution per arm. Each stock run used its installed Playwright Chromium headless shell; Bloodwright received the installed Chrome path. Wall time includes runner and web server startup. Browser builds differ, so timings are descriptive and failures are observed differences, not isolated root-cause findings.",
+    "postFix": "Reruns use the compatibility fixes in this change. Filtered reruns are not full-suite measurements. Diagnostic stock times are reporter durations, not wall times."
+  },
+  "suites": [
+    {
+      "id": "todomvc",
+      "baseline": {
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 1924.1,
+          "counts": {
+            "total": 24,
+            "passed": 24,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "bloodwrightShared": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 2229.1,
+          "counts": {
+            "total": 24,
+            "passed": 24,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "stock": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 4482.6,
+          "counts": {
+            "total": 24,
+            "passed": 24,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        }
+      },
+      "passingTestIds": [
+        "tests/adding-todos/should-add-multiple-todos.spec.ts › Adding Todos › should add multiple todos",
+        "tests/adding-todos/should-add-single-todo.spec.ts › Adding Todos › should add single todo",
+        "tests/adding-todos/should-not-add-empty-todo.spec.ts › Adding Todos › should not add empty todo",
+        "tests/adding-todos/should-trim-whitespace-from-new-todo.spec.ts › Adding Todos › should trim whitespace from new todo",
+        "tests/completing-todos/should-complete-multiple-todos.spec.ts › Completing Todos › should complete multiple todos",
+        "tests/completing-todos/should-complete-single-todo.spec.ts › Completing Todos › should-complete-single-todo",
+        "tests/completing-todos/should-toggle-all-todos-complete.spec.ts › Completing Todos › should-toggle-all-todos-complete",
+        "tests/completing-todos/should-toggle-all-todos-incomplete.spec.ts › Completing Todos › should toggle all todos incomplete",
+        "tests/completing-todos/should-uncomplete-completed-todo.spec.ts › Completing Todos › should-uncomplete-completed-todo",
+        "tests/deleting-todos/should-clear-all-completed-todos.spec.ts › Deleting Todos › should-clear-all-completed-todos",
+        "tests/deleting-todos/should-delete-single-todo.spec.ts › Deleting Todos › should-delete-single-todo",
+        "tests/deleting-todos/should-delete-specific-todo-from-multiple.spec.ts › Deleting Todos › should-delete-specific-todo-from-multiple",
+        "tests/editing-todos/should-cancel-edit-on-escape.spec.ts › Editing Todos › should-cancel-edit-on-escape",
+        "tests/editing-todos/should-delete-todo-when-edited-to-empty.spec.ts › Editing Todos › should delete todo when edited to empty",
+        "tests/editing-todos/should-edit-todo-by-double-clicking.spec.ts › Editing Todos › should edit todo by double-clicking",
+        "tests/editing-todos/should-save-edit-on-blur.spec.ts › Editing Todos › should-save-edit-on-blur",
+        "tests/editing-todos/should-trim-whitespace-when-editing.spec.ts › Editing Todos › should trim whitespace when editing",
+        "tests/filtering-todos/should-filter-active-todos.spec.ts › Filtering Todos › should-filter-active-todos",
+        "tests/seed.spec.ts › seed",
+        "tests/todo-creation/add-multiple-todos.spec.ts › Todo Creation › Add multiple todos",
+        "tests/todo-creation/add-single-todo.spec.ts › Todo Creation › Add a single todo",
+        "tests/todo-creation/add-todo-special-chars.spec.ts › Todo Creation › Add todo with special characters",
+        "tests/todo-creation/prevent-empty-todo.spec.ts › Todo Creation › Prevent adding empty todo",
+        "tests/todo-creation/prevent-whitespace-todo.spec.ts › Todo Creation › Prevent adding whitespace-only todo"
+      ]
+    },
+    {
+      "id": "mermaid-json-fold",
+      "baseline": {
+        "stock": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 3629.1,
+          "counts": {
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 2988.5,
+          "counts": {
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "bloodwrightShared": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 2934.4,
+          "counts": {
+            "total": 6,
+            "passed": 6,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        }
+      },
+      "passingTestIds": [
+        "[chromium] e2e/dom/json-fold.spec.ts › diagram text cannot turn the toggle off",
+        "[chromium] e2e/dom/json-fold.spec.ts › interactions.foldToggle: false binds nothing",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a click on a summary row folds it and a second click unfolds it",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a folded fan-out item is a stub that a click unfolds",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): with json.collapseDepth, a click opens a depth-folded row",
+        "[chromium] e2e/dom/json-fold.spec.ts › run(): a click rewrites the text and draws into the element"
+      ]
+    },
+    {
+      "id": "mermaid-dom",
+      "baseline": {
+        "stock": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 22931.1,
+          "counts": {
+            "total": 63,
+            "passed": 63,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 21362.1,
+          "counts": {
+            "total": 63,
+            "passed": 63,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "bloodwrightShared": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 24740.9,
+          "counts": {
+            "total": 63,
+            "passed": 63,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        }
+      },
+      "passingTestIds": [
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() re-measures after a late web font loads",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() re-measures after a late web font loads (no loadingdone event)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › a failing diagram shows the error image and ready rejects",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › changing a --mermaid-* variable re-themes without re-render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › update() re-renders with new text and destroy() stops resize re-renders",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › with availableWidth a resize re-renders to fit the new width",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › mount() › without availableWidth a resize does not re-render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › carries on after a failure and rejects with the first MermaidError at the end",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › from npm, importing mermaid renders nothing on load until initialize({ startOnLoad: true }) (D913)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › on load, a broken diagram between two valid ones shows the error image and both valid ones render",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › runs extension afterMount hooks after the SVG is in the element",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › suppressErrorRendering leaves the failing element alone while render() still rejects",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › suppressErrors resolves; a processed element is skipped on the next run",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › takes nodes, decodes entities and dedents the element text as v12",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › the v12 startOnLoad property stops contentLoaded() (#764, D643)",
+        "[chromium] e2e/dom/dom-adapter.spec.ts › run() › v12 init(config, element, callback) renders that element only (#764, D643)",
+        "[chromium] e2e/dom/edge-label-centring.spec.ts › edge-label tags centre their label uniformly on both axes (default)",
+        "[chromium] e2e/dom/edge-label-centring.spec.ts › edge-label tags centre their label uniformly on both axes (redux-color)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a deterministic render draws SVG labels",
+        "[chromium] e2e/dom/html-labels.spec.ts › a label stays at the top of its foreignObject on a page whose text is larger than the label (mermaid-js/mermaid#9341)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a node is laid out around its HTML label",
+        "[chromium] e2e/dom/html-labels.spec.ts › a node's label and an edge's carry v12's classes (D699)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a state's label is widened to minNodeWidth too, and wrappingWidth still caps a widened label, as in v12 (D930)",
+        "[chromium] e2e/dom/html-labels.spec.ts › a word wider than the wrap width stays whole and the label grows",
+        "[chromium] e2e/dom/html-labels.spec.ts › an image fills a node's label widened to minNodeWidth, and a narrower one is centred, as in v12 (mermaid-js/mermaid#9229)",
+        "[chromium] e2e/dom/html-labels.spec.ts › hostile labels run nothing once mounted",
+        "[chromium] e2e/dom/html-labels.spec.ts › htmlLabels: false draws SVG labels, as without the plugin",
+        "[chromium] e2e/dom/html-labels.spec.ts › journey title stays above the first section: baseline/text/labels",
+        "[chromium] e2e/dom/html-labels.spec.ts › journey title stays above the first section: nightly-check/title-styling",
+        "[chromium] e2e/dom/html-labels.spec.ts › keeps raster data: and external images, and refuses svg data: images (D854)",
+        "[chromium] e2e/dom/html-labels.spec.ts › labels with <img> wait for images to load and size image-only and mixed labels on first render (#1577)",
+        "[chromium] e2e/dom/html-labels.spec.ts › labels with no-store intrinsic <img>, explicit width, and broken <img> size without collapsing (#1577)",
+        "[chromium] e2e/dom/html-labels.spec.ts › linkSchemes decide which links a label keeps",
+        "[chromium] e2e/dom/html-labels.spec.ts › mountHtmlLabels(el) mounts a stored svg string",
+        "[chromium] e2e/dom/html-labels.spec.ts › preserves base bold and italic styles in requirement and state diagrams (#9369)",
+        "[chromium] e2e/dom/html-labels.spec.ts › render() returns an inert string, and bindFunctions(el) mounts it once",
+        "[chromium] e2e/dom/html-labels.spec.ts › ruby, bidi and sectioning elements are mounted, and the label is sized for them",
+        "[chromium] e2e/dom/html-labels.spec.ts › run() mounts each label as HTML of the size it was measured at",
+        "[chromium] e2e/dom/html-labels.spec.ts › stricter draws SVG labels and fetches nothing a label names",
+        "[chromium] e2e/dom/html-labels.spec.ts › text before and after a failed image fits its HTML label (#9223)",
+        "[chromium] e2e/dom/html-labels.spec.ts › text shaped like an allowed tag that draws nothing warns HTML_LABEL_EMPTIED (#8989)",
+        "[chromium] e2e/dom/html-labels.spec.ts › usecase labels under theme: redux-color wait for Recursive Variable and do not clip (#9379)",
+        "[chromium] e2e/dom/html-labels.spec.ts › what is mounted has been sanitized",
+        "[chromium] e2e/dom/interactions.spec.ts › HTML labels keep the whole sequence symbol clickable (D906)",
+        "[chromium] e2e/dom/interactions.spec.ts › a menu on nested participant groups: either symbol toggles it, under the top one",
+        "[chromium] e2e/dom/interactions.spec.ts › clicking an HTML label triggers the Gantt task callback",
+        "[chromium] e2e/dom/interactions.spec.ts › details reads the menu from a JSON element on the page",
+        "[chromium] e2e/dom/interactions.spec.ts › mount().update with only the menus changed rebinds them",
+        "[chromium] e2e/dom/interactions.spec.ts › pie highlightSlice hover scales and brightens a hovered slice and restores on leave (D811)",
+        "[chromium] e2e/dom/interactions.spec.ts › sequence.forceMenus shows the menu under the top symbol and keeps it there",
+        "[chromium] e2e/dom/interactions.spec.ts › the real sequence diagram: menus bind on its participant symbols (#145)",
+        "[chromium] e2e/dom/interactions.spec.ts › the real sequence diagram: menus do not bind outside securityLevel loose (D849)",
+        "[chromium] e2e/dom/interactions.spec.ts › two diagrams in one element keep their own menus for the same participant",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin but not securityLevel loose, nothing is bound and the warning is returned",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin, a v12 render() + bindFunctions(el) call site binds once",
+        "[chromium] e2e/dom/interactions.spec.ts › with the plugin, run() binds callbacks that fire on click",
+        "[chromium] e2e/dom/interactions.spec.ts › without the plugin, nothing is bound and the warning is returned",
+        "[chromium] e2e/dom/json-fold.spec.ts › diagram text cannot turn the toggle off",
+        "[chromium] e2e/dom/json-fold.spec.ts › interactions.foldToggle: false binds nothing",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a click on a summary row folds it and a second click unfolds it",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): a folded fan-out item is a stub that a click unfolds",
+        "[chromium] e2e/dom/json-fold.spec.ts › mount(): with json.collapseDepth, a click opens a depth-folded row",
+        "[chromium] e2e/dom/json-fold.spec.ts › run(): a click rewrites the text and draws into the element"
+      ]
+    },
+    {
+      "id": "astro-alpine",
+      "baseline": {
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 4399.7,
+          "counts": {
+            "total": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "bloodwrightShared": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 4656.5,
+          "counts": {
+            "total": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "stock": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 5418,
+          "counts": {
+            "total": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        }
+      },
+      "passingTestIds": [
+        "[Chrome Stable] test/basics.test.ts › Basics › Alpine is working",
+        "[Chrome Stable] test/directive.test.ts › Directive › Alpine is working",
+        "[Chrome Stable] test/plugin-script-import.test.ts › Plugin Script Import › Extending Alpine using a script import should work"
+      ]
+    },
+    {
+      "id": "sveltekit-hash",
+      "baseline": {
+        "bloodwrightShared": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 4900.1,
+          "counts": {
+            "total": 13,
+            "passed": 13,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "stock": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 6936.6,
+          "counts": {
+            "total": 13,
+            "passed": 13,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 4817.3,
+          "counts": {
+            "total": 13,
+            "passed": 13,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        }
+      },
+      "passingTestIds": [
+        "[chromium-build] test/test.js › hash based navigation › does not look up an empty anchor id on navigation",
+        "[chromium-build] test/test.js › hash based navigation › does not look up an empty anchor id when resetting focus to a real anchor",
+        "[chromium-build] test/test.js › hash based navigation › does not report an error when redirecting to another origin",
+        "[chromium-build] test/test.js › hash based navigation › navigates to correct page on load",
+        "[chromium-build] test/test.js › hash based navigation › navigation history works",
+        "[chromium-build] test/test.js › hash based navigation › navigation works",
+        "[chromium-build] test/test.js › hash based navigation › navigation works with URL encoded characters",
+        "[chromium-build] test/test.js › hash based navigation › relative anchor works",
+        "[chromium-build] test/test.js › hash based navigation › reroute works",
+        "[chromium-build] test/test.js › hash based navigation › resolve works",
+        "[chromium-build] test/test.js › hash based navigation › route id and params are correct",
+        "[chromium-build] test/test.js › hash based navigation › sequential focus navigation point is set correctly",
+        "[chromium-build] test/test.js › hash based navigation › server rendering is disabled"
+      ]
+    },
+    {
+      "id": "sveltekit-node",
+      "baseline": {
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 3259.9,
+          "counts": {
+            "total": 20,
+            "passed": 20,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "stock": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 4949.9,
+          "counts": {
+            "total": 20,
+            "passed": 20,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        },
+        "bloodwrightShared": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 3746.1,
+          "counts": {
+            "total": 20,
+            "passed": 20,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          }
+        }
+      },
+      "passingTestIds": [
+        "[chromium] test/test.js › CSR",
+        "[chromium] test/test.js › SSR",
+        "[chromium] test/test.js › does not record dotfiles, except .well-known",
+        "[chromium] test/test.js › does not set X-Accel-Buffering header on other responses",
+        "[chromium] test/test.js › initializes dynamic env before instrumentation",
+        "[chromium] test/test.js › loads bundled Svelte dependencies",
+        "[chromium] test/test.js › loads external dependencies",
+        "[chromium] test/test.js › loads modules that Rolldown copies instead of bundling",
+        "[chromium] test/test.js › reads plugin-emitted server-only assets via read() without serving them publicly",
+        "[chromium] test/test.js › records aliases for html files",
+        "[chromium] test/test.js › records the size, content hash and compressed variants of each file",
+        "[chromium] test/test.js › renders a component that imports a WebAssembly module",
+        "[chromium] test/test.js › renders components from bundled Svelte dependencies",
+        "[chromium] test/test.js › serves assets whose URL a plugin adds to the server code",
+        "[chromium] test/test.js › serves immutable assets with an immutable cache header",
+        "[chromium] test/test.js › serves prerendered pages and redirects to their canonical path",
+        "[chromium] test/test.js › sets X-Accel-Buffering header on text/event-stream responses",
+        "[chromium] test/test.js › sets X-Accel-Buffering header on text/event-stream responses with immutable headers",
+        "[chromium] test/test.js › sets X-Accel-Buffering header on text/event-stream responses with parameters",
+        "[chromium] test/test.js › uses the content types from the manifest"
+      ]
+    },
+    {
+      "id": "realworld-app",
+      "playwrightVersion": "1.49.0",
+      "setup": [
+        "Yarn 1.22.22 frozen install; no project build required.",
+        "Config starts local Express and Vite web servers and uses a setup project to seed lowdb. Counts include the setup test."
+      ],
+      "upstreamWorkingTreeStatus": "",
+      "baseline": {
+        "stock": {
+          "browserVersion": "Chromium Headless Shell 131.0.6778.33",
+          "wallMs": 67730.2,
+          "counts": {
+            "total": 41,
+            "passed": 40,
+            "failed": 1,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "user-settings/user-settings.spec.ts",
+              "title": "updates information",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: Timed out 5000ms waiting for expect(locator).toHaveValue(expected)\n\nLocator: getByTestId('user-settings-firstName-input')\nExpected string: \"Paris\"\nReceived string: \"Efrain\"\nCall log:\n  - expect.toHaveValue with timeout 5000ms\n  - waiting for getByTestId('user-settings-firstName-input')\n    8 × locator resolved to <input required=\"\" type=\"text\" value=\"Efrain\" name=\"firstName\" aria-invalid=\"false\" placeholder=\"First Name\" id=\"user-settings-firstName-input\" data-test=\"user-settings-firstName-input\" class=\"MuiInputBase-input MuiOutlinedInput-input css-df5zx2-MuiInputBase-input-MuiOutlinedInput-input\"/>\n      - unexpected value \"Efrain\"\n\n\n  74 |   await page.reload();\n  75 |\n> 76 |   await expect(userSettingsPage.firstNameInput).toHaveValue(firstName);\n     |                                                 ^\n  77 |   await expect(userSettingsPage.lastNameInput).toHaveValue(lastName);\n  78 |   await expect(userSettingsPage.emailInput).toHaveValue(email);\n  79 |   await expect(userSettingsPage.phoneInput).toHaveValue(phone);\n    at <checkout>/realworld-app/tests/user-settings/user-settings.spec.ts:76:49"
+              ]
+            }
+          ]
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 57484.3,
+          "counts": {
+            "total": 41,
+            "passed": 33,
+            "failed": 8,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "bankaccounts/bankaccounts.spec.ts",
+              "title": "create bank account",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: Unsupported fixture callback parameters"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "bankaccounts/bankaccounts.spec.ts",
+              "title": "soft delete bank account",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: Unsupported fixture callback parameters"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "bankaccounts/bankaccounts.spec.ts",
+              "title": "should display bank account form errors",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: Unsupported fixture callback parameters"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "bankaccounts/bankaccounts.spec.ts",
+              "title": "show onboarding modal when no bank accounts",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: Unsupported fixture callback parameters"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "transactions/transactions-feed.spec.ts",
+              "title": "filters › Shows personal transactions within date range & lets clear date filter",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: strict mode violation: locator resolved to 2 elements\n\n   at helpers/select-date-range.ts:9\n\n   7 |   await button.click();\n   8 |   await page.locator(`[data-date=\"${format(startDate, \"yyyy-MM-dd\")}\"]`).click();\n>  9 |   await page.locator(`[data-date=\"${format(endDate, \"yyyy-MM-dd\")}\"]`).click();\n     |   ^\n  10 |   await page.clock.setFixedTime(initialTime);\n  11 | }\n  12 |\n    at async selectDateRange (<checkout>/realworld-app/tests/helpers/select-date-range.ts:9:3)\n    at <checkout>/realworld-app/tests/transactions/transactions-feed.spec.ts:133:7"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "transactions/transactions-feed.spec.ts",
+              "title": "filters › Shows public transactions within date range & lets clear date filter",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: strict mode violation: locator resolved to 2 elements\n\n   at helpers/select-date-range.ts:9\n\n   7 |   await button.click();\n   8 |   await page.locator(`[data-date=\"${format(startDate, \"yyyy-MM-dd\")}\"]`).click();\n>  9 |   await page.locator(`[data-date=\"${format(endDate, \"yyyy-MM-dd\")}\"]`).click();\n     |   ^\n  10 |   await page.clock.setFixedTime(initialTime);\n  11 | }\n  12 |\n    at async selectDateRange (<checkout>/realworld-app/tests/helpers/select-date-range.ts:9:3)\n    at <checkout>/realworld-app/tests/transactions/transactions-feed.spec.ts:133:7"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "transactions/transactions-feed.spec.ts",
+              "title": "filters › Shows contact transactions within date range & lets clear date filter",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: strict mode violation: locator resolved to 2 elements\n\n   at helpers/select-date-range.ts:9\n\n   7 |   await button.click();\n   8 |   await page.locator(`[data-date=\"${format(startDate, \"yyyy-MM-dd\")}\"]`).click();\n>  9 |   await page.locator(`[data-date=\"${format(endDate, \"yyyy-MM-dd\")}\"]`).click();\n     |   ^\n  10 |   await page.clock.setFixedTime(initialTime);\n  11 | }\n  12 |\n    at async selectDateRange (<checkout>/realworld-app/tests/helpers/select-date-range.ts:9:3)\n    at <checkout>/realworld-app/tests/transactions/transactions-feed.spec.ts:133:7"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "user-settings/user-settings.spec.ts",
+              "title": "updates information",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(locator).toHaveValue(expected) failed\n\nLocator:  getByTestId('user-settings-firstName-input')\nExpected: \"Kay\"\nReceived: \"Efrain\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveValue\" getByTestId('user-settings-firstName-input') with timeout 5000ms\n  - waiting for getByTestId('user-settings-firstName-input')\n    50 × locator resolved to <input required=\"\" type=\"text\" value=\"Efrain\" name=\"firstName\" aria-invalid=\"false\" placeholder=\"First Name\" id=\"user-settings-firstName-input\" data-test=\"user-settings-firstName-input\" class=\"MuiInputBase-input MuiOutlinedInput-input css-df5zx2-MuiInputBase-input-MuiOutlinedInput-input\"/>\n       - unexpected value \"Efrain\"\n\n\n  74 |   await page.reload();\n  75 |\n> 76 |   await expect(userSettingsPage.firstNameInput).toHaveValue(firstName);\n     |                                                 ^\n  77 |   await expect(userSettingsPage.lastNameInput).toHaveValue(lastName);\n  78 |   await expect(userSettingsPage.emailInput).toHaveValue(email);\n  79 |   await expect(userSettingsPage.phoneInput).toHaveValue(phone);\n    at <checkout>/realworld-app/tests/user-settings/user-settings.spec.ts:76:49"
+              ]
+            }
+          ]
+        }
+      },
+      "stockPassingBloodwrightFailing": [
+        {
+          "project": "chromium",
+          "file": "bankaccounts/bankaccounts.spec.ts",
+          "title": "create bank account",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: Unsupported fixture callback parameters"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "bankaccounts/bankaccounts.spec.ts",
+          "title": "soft delete bank account",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: Unsupported fixture callback parameters"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "bankaccounts/bankaccounts.spec.ts",
+          "title": "should display bank account form errors",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: Unsupported fixture callback parameters"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "bankaccounts/bankaccounts.spec.ts",
+          "title": "show onboarding modal when no bank accounts",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: Unsupported fixture callback parameters"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "transactions/transactions-feed.spec.ts",
+          "title": "filters › Shows personal transactions within date range & lets clear date filter",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: strict mode violation: locator resolved to 2 elements\n\n   at helpers/select-date-range.ts:9\n\n   7 |   await button.click();\n   8 |   await page.locator(`[data-date=\"${format(startDate, \"yyyy-MM-dd\")}\"]`).click();\n>  9 |   await page.locator(`[data-date=\"${format(endDate, \"yyyy-MM-dd\")}\"]`).click();\n     |   ^\n  10 |   await page.clock.setFixedTime(initialTime);\n  11 | }\n  12 |\n    at async selectDateRange (<checkout>/realworld-app/tests/helpers/select-date-range.ts:9:3)\n    at <checkout>/realworld-app/tests/transactions/transactions-feed.spec.ts:133:7"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "transactions/transactions-feed.spec.ts",
+          "title": "filters › Shows public transactions within date range & lets clear date filter",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: strict mode violation: locator resolved to 2 elements\n\n   at helpers/select-date-range.ts:9\n\n   7 |   await button.click();\n   8 |   await page.locator(`[data-date=\"${format(startDate, \"yyyy-MM-dd\")}\"]`).click();\n>  9 |   await page.locator(`[data-date=\"${format(endDate, \"yyyy-MM-dd\")}\"]`).click();\n     |   ^\n  10 |   await page.clock.setFixedTime(initialTime);\n  11 | }\n  12 |\n    at async selectDateRange (<checkout>/realworld-app/tests/helpers/select-date-range.ts:9:3)\n    at <checkout>/realworld-app/tests/transactions/transactions-feed.spec.ts:133:7"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "transactions/transactions-feed.spec.ts",
+          "title": "filters › Shows contact transactions within date range & lets clear date filter",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: strict mode violation: locator resolved to 2 elements\n\n   at helpers/select-date-range.ts:9\n\n   7 |   await button.click();\n   8 |   await page.locator(`[data-date=\"${format(startDate, \"yyyy-MM-dd\")}\"]`).click();\n>  9 |   await page.locator(`[data-date=\"${format(endDate, \"yyyy-MM-dd\")}\"]`).click();\n     |   ^\n  10 |   await page.clock.setFixedTime(initialTime);\n  11 | }\n  12 |\n    at async selectDateRange (<checkout>/realworld-app/tests/helpers/select-date-range.ts:9:3)\n    at <checkout>/realworld-app/tests/transactions/transactions-feed.spec.ts:133:7"
+          ]
+        }
+      ],
+      "postFixBloodwright": {
+        "scope": "Full suite (including database seed)",
+        "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+        "wallMs": 67590,
+        "counts": {
+          "total": 41,
+          "passed": 39,
+          "failed": 2,
+          "skipped": 0,
+          "notRun": 0
+        },
+        "exitCode": 1,
+        "tests": [
+          {
+            "project": "setup db",
+            "file": "global.setup.ts",
+            "title": "seed database",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "auth/auth.spec.ts",
+            "title": "Login › should redirect unauthenticated user to signin page",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "auth/auth.spec.ts",
+            "title": "Login › should redirect to the home page after login",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "auth/auth.spec.ts",
+            "title": "Login › should remember a user for 30 days after login",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "auth/auth.spec.ts",
+            "title": "Login › should display client side errors",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "auth/auth.spec.ts",
+            "title": "Login › should error for an invalid user",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "auth/auth.spec.ts",
+            "title": "Login › should error for an invalid password for existing user",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "auth/auth.spec.ts",
+            "title": "Signup › lets a user signup, login, onboarding, logout",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "auth/auth.spec.ts",
+            "title": "Signup › shows client side errors",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "bankaccounts/bankaccounts.spec.ts",
+            "title": "create bank account",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "bankaccounts/bankaccounts.spec.ts",
+            "title": "soft delete bank account",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "bankaccounts/bankaccounts.spec.ts",
+            "title": "should display bank account form errors",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "bankaccounts/bankaccounts.spec.ts",
+            "title": "show onboarding modal when no bank accounts",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/new-transactions.spec.ts",
+            "title": "user can submit payment",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/new-transactions.spec.ts",
+            "title": "user can submit request",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/new-transactions.spec.ts",
+            "title": "payment is displayed to the receiver",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/new-transactions.spec.ts",
+            "title": "request is displayed to the receiver",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/new-transactions.spec.ts",
+            "title": "search user by attributes (firstName, lastName, username, email, phoneNumber)",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/new-transactions.spec.ts",
+            "title": "when insufficient fund user can submit payment by withdrawing from bank",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/new-transactions.spec.ts",
+            "title": "shows form errors",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transaction-details.spec.ts",
+            "title": "displays payment transaction correctly to sender, receiver & other user",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transaction-details.spec.ts",
+            "title": "displays request transaction correctly to sender, receiver & other user",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transaction-details.spec.ts",
+            "title": "can accept payment request",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transaction-details.spec.ts",
+            "title": "can reject payment request",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transaction-details.spec.ts",
+            "title": "anyone can like transaction once",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transaction-details.spec.ts",
+            "title": "anyone can comment on a transaction",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "pagination › pagination works for personal transactions",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "pagination › pagination works for public transactions",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "pagination › pagination works for contact transactions",
+            "status": "failed",
+            "errors": [
+              "Error: expect(received).toEqual(expected) // deep equality\n\nExpected: 3\nReceived: 2\n\n  102 |       await transactionsListPage.scrollToBottom();\n  103 |       await page.waitForTimeout(5000);\n> 104 |       expect(requestCount).toEqual(3);\n      |                            ^\n  105 |     });\n  106 |   });\n  107 | });\n    at <checkout>/realworld-app/tests/transactions/transactions-feed.spec.ts:104:28"
+            ]
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "filters › Shows personal transactions within date range & lets clear date filter",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "filters › Shows personal transactions within amount range & lets clear date filter",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "filters › Shows public transactions within date range & lets clear date filter",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "filters › Shows public transactions within amount range & lets clear date filter",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "filters › Shows contact transactions within date range & lets clear date filter",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "filters › Shows contact transactions within amount range & lets clear date filter",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "transaction items › personal displays items correctly",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "transaction items › public displays items correctly",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "transactions/transactions-feed.spec.ts",
+            "title": "transaction items › contact displays items correctly",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "user-settings/user-settings.spec.ts",
+            "title": "renders form",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "user-settings/user-settings.spec.ts",
+            "title": "shows form errors",
+            "status": "passed",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "user-settings/user-settings.spec.ts",
+            "title": "updates information",
+            "status": "failed",
+            "errors": [
+              "Error: expect(locator).toHaveValue(expected) failed\n\nLocator:  getByTestId('user-settings-firstName-input')\nExpected: \"Cloyd\"\nReceived: \"Efrain\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveValue\" getByTestId('user-settings-firstName-input') with timeout 5000ms\n  - waiting for getByTestId('user-settings-firstName-input')\n    50 × locator resolved to <input required=\"\" type=\"text\" value=\"Efrain\" name=\"firstName\" aria-invalid=\"false\" placeholder=\"First Name\" id=\"user-settings-firstName-input\" data-test=\"user-settings-firstName-input\" class=\"MuiInputBase-input MuiOutlinedInput-input css-df5zx2-MuiInputBase-input-MuiOutlinedInput-input\"/>\n       - unexpected value \"Efrain\"\n\n\n  74 |   await page.reload();\n  75 |\n> 76 |   await expect(userSettingsPage.firstNameInput).toHaveValue(firstName);\n     |                                                 ^\n  77 |   await expect(userSettingsPage.lastNameInput).toHaveValue(lastName);\n  78 |   await expect(userSettingsPage.emailInput).toHaveValue(email);\n  79 |   await expect(userSettingsPage.phoneInput).toHaveValue(phone);\n    at <checkout>/realworld-app/tests/user-settings/user-settings.spec.ts:76:49"
+            ]
+          }
+        ],
+        "wallTimePrecision": "Reported to 0.01 seconds",
+        "reporterDurationMs": 67310.376555
+      }
+    },
+    {
+      "id": "vue-router",
+      "playwrightVersion": "1.65.2",
+      "setup": [
+        "pnpm 12.30.1 frozen workspace install; pnpm run build in packages/router.",
+        "Main comparison selects --project=chromium. Firefox, WebKit and both HMR projects were not included: hmr-routes and hmr-resolver use Desktop Safari (WebKit), not Chromium."
+      ],
+      "upstreamWorkingTreeStatus": "",
+      "baseline": {
+        "stock": {
+          "browserVersion": "Chrome Headless Shell 159.0.8154.6",
+          "wallMs": 53492.6,
+          "counts": {
+            "total": 85,
+            "passed": 82,
+            "failed": 0,
+            "skipped": 3,
+            "notRun": 0
+          },
+          "exitCode": 0,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "specs/scroll-behavior.spec.ts",
+              "title": "scroll-behavior › same page hash links › restores the position on back after a native link",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            },
+            {
+              "project": "chromium",
+              "file": "specs/scroll-behavior.spec.ts",
+              "title": "scroll-behavior › same page hash links › restores the position on forward after a native link",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            },
+            {
+              "project": "chromium",
+              "file": "specs/scroll-restoration.spec.ts",
+              "title": "scroll-restoration (web history) › same page hash links › ignores state updates after a native link",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            }
+          ]
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 37582.3,
+          "counts": {
+            "total": 85,
+            "passed": 82,
+            "failed": 0,
+            "skipped": 3,
+            "notRun": 0
+          },
+          "exitCode": 0,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "specs/scroll-behavior.spec.ts",
+              "title": "scroll-behavior › same page hash links › restores the position on back after a native link",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            },
+            {
+              "project": "chromium",
+              "file": "specs/scroll-behavior.spec.ts",
+              "title": "scroll-behavior › same page hash links › restores the position on forward after a native link",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            },
+            {
+              "project": "chromium",
+              "file": "specs/scroll-restoration.spec.ts",
+              "title": "scroll-restoration (web history) › same page hash links › ignores state updates after a native link",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            }
+          ]
+        }
+      },
+      "stockPassingBloodwrightFailing": [],
+      "allProjectsProbe": {
+        "exitCode": 1,
+        "wallMs": 245,
+        "testsRun": 0,
+        "error": "bloodwright: bloodwright test does not support these config settings: use.defaultBrowserType. Remove them, or run the suite with playwright test."
+      }
+    },
+    {
+      "id": "solid-start",
+      "playwrightVersion": "1.62.0",
+      "setup": [
+        "pnpm 11.17.0 frozen workspace install; pnpm run packages:build.",
+        "Default apps/tests config starts local Vite; separate bundled-dev and base configs were not included."
+      ],
+      "upstreamWorkingTreeStatus": "",
+      "baseline": {
+        "stock": {
+          "browserVersion": "Chrome Headless Shell 151.0.7922.34",
+          "wallMs": 42341.8,
+          "counts": {
+            "total": 47,
+            "passed": 47,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 0,
+          "nonPassingTests": []
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 34770.1,
+          "counts": {
+            "total": 47,
+            "passed": 47,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 0,
+          "nonPassingTests": []
+        }
+      },
+      "stockPassingBloodwrightFailing": []
+    },
+    {
+      "id": "analog",
+      "playwrightVersion": "1.65.1",
+      "setup": [
+        "pnpm 10.33.0 frozen workspace install initially failed in prepare after linking dependencies because nested commands resolved a different pnpm. A local Corepack shim pinned nested pnpm calls. Built the Angular plugin, plugin tools, Nitro plugin, platform and router with its remaining prerequisites.",
+        "Config starts a local Angular/Vite app and declares only Chromium."
+      ],
+      "upstreamWorkingTreeStatus": "",
+      "baseline": {
+        "stock": {
+          "browserVersion": "Chrome Headless Shell 159.0.8154.6",
+          "wallMs": 8844.3,
+          "counts": {
+            "total": 3,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 1,
+            "notRun": 0
+          },
+          "exitCode": 0,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "component-css-hmr.spec.ts",
+              "title": "reproduces Tailwind-triggered full reload for component stylesheet edits",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            }
+          ]
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 5354.3,
+          "counts": {
+            "total": 3,
+            "passed": 1,
+            "failed": 1,
+            "skipped": 1,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "component-css-hmr.spec.ts",
+              "title": "reproduces Tailwind-triggered full reload for component stylesheet edits",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            },
+            {
+              "project": "chromium",
+              "file": "host-apply.spec.ts",
+              "title": ":host @apply with Tailwind prefix (#2293) › applies :host styles from @apply with tdbg: prefix",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(received).not.toBe(expected) // Object.is equality\n\nExpected: not \"rgba(0, 0, 0, 0)\"\n\n  42 |     // background-color: emerald-600 — the exact RGB varies by Tailwind\n  43 |     // version, but it must NOT be transparent/empty (the failure mode).\n> 44 |     expect(styles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');\n     |                                        ^\n  45 |     expect(styles.backgroundColor).not.toBe('transparent');\n  46 |     expect(styles.backgroundColor).toBeTruthy();\n  47 |\n    at <checkout>/analog/apps/tailwind-debug-app-e2e/tests/host-apply.spec.ts:44:40"
+              ]
+            }
+          ]
+        }
+      },
+      "stockPassingBloodwrightFailing": [
+        {
+          "project": "chromium",
+          "file": "host-apply.spec.ts",
+          "title": ":host @apply with Tailwind prefix (#2293) › applies :host styles from @apply with tdbg: prefix",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: expect(received).not.toBe(expected) // Object.is equality\n\nExpected: not \"rgba(0, 0, 0, 0)\"\n\n  42 |     // background-color: emerald-600 — the exact RGB varies by Tailwind\n  43 |     // version, but it must NOT be transparent/empty (the failure mode).\n> 44 |     expect(styles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');\n     |                                        ^\n  45 |     expect(styles.backgroundColor).not.toBe('transparent');\n  46 |     expect(styles.backgroundColor).toBeTruthy();\n  47 |\n    at <checkout>/analog/apps/tailwind-debug-app-e2e/tests/host-apply.spec.ts:44:40"
+          ]
+        }
+      ],
+      "diagnostics": [
+        {
+          "runner": "bloodwright",
+          "scope": "host-apply.spec.ts only",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 4341.5,
+          "counts": {
+            "total": 2,
+            "passed": 1,
+            "failed": 1,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "host-apply.spec.ts",
+              "title": ":host @apply with Tailwind prefix (#2293) › applies :host styles from @apply with tdbg: prefix",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(received).not.toBe(expected) // Object.is equality\n\nExpected: not \"rgba(0, 0, 0, 0)\"\n\n  42 |     // background-color: emerald-600 — the exact RGB varies by Tailwind\n  43 |     // version, but it must NOT be transparent/empty (the failure mode).\n> 44 |     expect(styles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');\n     |                                        ^\n  45 |     expect(styles.backgroundColor).not.toBe('transparent');\n  46 |     expect(styles.backgroundColor).toBeTruthy();\n  47 |\n    at <checkout>/analog/apps/tailwind-debug-app-e2e/tests/host-apply.spec.ts:44:40"
+              ]
+            }
+          ]
+        },
+        {
+          "runner": "stock",
+          "scope": "host-apply.spec.ts only",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "counts": {
+            "total": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "nonPassingTests": [],
+          "reporterDurationMs": 5309.138
+        },
+        {
+          "scope": "Instrumented host style probe, same Chrome on both runners",
+          "finding": "Both runners initially saw transparent background and 0px padding, then oklch(0.596 0.145 163.225) and 32px padding at the 100 ms sample. Two CSS requests were still pending in the immediate Bloodwright sample."
+        }
+      ]
+    },
+    {
+      "id": "radix-ui",
+      "playwrightVersion": "1.61.1",
+      "setup": [
+        "pnpm 11.29.1 frozen workspace install; Storybook serves workspace sources without a separate build.",
+        "Config declares only Chromium."
+      ],
+      "upstreamWorkingTreeStatus": "",
+      "baseline": {
+        "stock": {
+          "browserVersion": "Chrome Headless Shell 149.0.7827.55",
+          "wallMs": 173107.2,
+          "counts": {
+            "total": 295,
+            "passed": 294,
+            "failed": 0,
+            "skipped": 1,
+            "notRun": 0
+          },
+          "exitCode": 0,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "form.spec.ts",
+              "title": "Form › given a form with client-side validation › should handle `tooLong` validity",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            }
+          ]
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 121855.1,
+          "counts": {
+            "total": 295,
+            "passed": 293,
+            "failed": 1,
+            "skipped": 1,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "form.spec.ts",
+              "title": "Form › given a form with client-side validation › should handle `tooLong` validity",
+              "status": "skipped",
+              "expectedStatus": "skipped",
+              "outcome": "skipped",
+              "errors": []
+            },
+            {
+              "project": "chromium",
+              "file": "popover.spec.ts",
+              "title": "given a non-modal popover that contains a frame › tabbing out of the frame focuses the element after the trigger when it is last",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(locator).toBeFocused() failed\n\nLocator:  getByText('after', { exact: true })\nExpected: focused\nReceived: inactive\nTimeout:  20000ms\n\nCall log:\n  - Expect \"toBeFocused\" getByText('after', { exact: true }) with timeout 20000ms\n  - waiting for getByText('after', { exact: true })\n    197 × locator resolved to <button>after</button>\n        - unexpected value \"inactive\"\n\n\n  597 |     await page.keyboard.press('Tab');\n  598 |\n> 599 |     await expect(page.getByText('after', { exact: true })).toBeFocused();\n      |                                                            ^\n  600 |     await expect(page.getByRole('dialog')).toHaveCount(0);\n  601 |   });\n  602 |\n    at <checkout>/radix-ui/e2e/popover.spec.ts:599:60"
+              ]
+            }
+          ]
+        }
+      },
+      "stockPassingBloodwrightFailing": [
+        {
+          "project": "chromium",
+          "file": "popover.spec.ts",
+          "title": "given a non-modal popover that contains a frame › tabbing out of the frame focuses the element after the trigger when it is last",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: expect(locator).toBeFocused() failed\n\nLocator:  getByText('after', { exact: true })\nExpected: focused\nReceived: inactive\nTimeout:  20000ms\n\nCall log:\n  - Expect \"toBeFocused\" getByText('after', { exact: true }) with timeout 20000ms\n  - waiting for getByText('after', { exact: true })\n    197 × locator resolved to <button>after</button>\n        - unexpected value \"inactive\"\n\n\n  597 |     await page.keyboard.press('Tab');\n  598 |\n> 599 |     await expect(page.getByText('after', { exact: true })).toBeFocused();\n      |                                                            ^\n  600 |     await expect(page.getByRole('dialog')).toHaveCount(0);\n  601 |   });\n  602 |\n    at <checkout>/radix-ui/e2e/popover.spec.ts:599:60"
+          ]
+        }
+      ],
+      "postFixBloodwright": {
+        "scope": "popover.spec.ts only",
+        "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+        "wallMs": 47355.4,
+        "counts": {
+          "total": 41,
+          "passed": 40,
+          "failed": 1,
+          "skipped": 0,
+          "notRun": 0
+        },
+        "exitCode": 1,
+        "tests": [
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "Popover › keeps the popover open when an external overlay stops later mouse events",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus › tabbing out of the last item focuses the element after the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus › shift-tabbing out of the first item focuses the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus › tabbing from the trigger moves focus back into the popover",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus › clicking the trigger closes the popover",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus and stays open › tabbing on from the element after the trigger skips the popover",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus and stays open › shift-tabbing back from the element after the trigger focuses the last item",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus and ends with a radio group › tabbing out of the checked radio focuses the element after the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus and ends with a radio group › tabbing out of an unchecked trailing radio focuses the element after the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover with a radio group whose trigger is first on the page › shift-tabbing past the trigger does not reach the unchecked radios",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover with a button between radios in one group › tabbing from the first radio focuses the button between the radios",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that starts with a checked radio group › shift-tabbing from the autofocused radio focuses the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that starts with a checked radio group › shift-tabbing from a radio after the checked radio focuses the checked radio",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus and starts with a radio group › shift-tabbing out of the checked radio focuses the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus and ends with media controls › tabbing through the media controls focuses the element after the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus and ends with media controls › holding Tab through the final media exit focuses the element after the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that does not loop focus and ends with media controls › shift-tabbing through the media controls focuses the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given nested non-modal popovers that do not loop focus › tabbing out of the nested popover focuses the element after its trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given nested non-modal popovers that do not loop focus › shift-tabbing out of the nested popover focuses its trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover whose trigger is last in a modal dialog › tabbing out of the last item wraps to the start of the dialog",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover whose trigger is last in a modal dialog › tabbing out of the last item wraps to a cross-origin frame at the start of the dialog",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover whose trigger is last in a modal dialog › tabbing out of the last item stays in the dialog when an inert cross-origin frame follows",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover whose trigger is last in a modal dialog › shift-tabbing past the trigger stays in the dialog when it is the first control",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover whose trigger is last in a modal dialog › shift-tabbing past the trigger focuses a control in a shadow root before it",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover inside a shadow root › shift-tabbing out of the first item focuses the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover inside a shadow root › tabbing out of the last item focuses the element after the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover whose trigger is last in a shadow root › tabbing out of the last item focuses the element after the shadow root",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover with controls at its edges that refuse focus › tabbing from the trigger focuses the first usable control",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover with controls at its edges that refuse focus › shift-tabbing from the element after the trigger focuses the last usable control",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given closed force-mounted content that is hidden › tabbing from the trigger focuses the element after it",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover followed by a composite widget or frame › tabbing out of the last item focuses the checked item of a radio group",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover followed by a composite widget or frame › tabbing out of the last item focuses the first control in a frame",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover followed by a composite widget or frame › tabbing out of the last item skips an inert frame",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover followed by a composite widget or frame › tabbing out of the last item focuses the first control in a cross-origin frame",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover followed by a composite widget or frame › tabbing out of the last item focuses the controls of a web component in order",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that contains a frame › tabbing out of the frame focuses the item after it",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that contains a frame › tabbing out of the frame focuses the element after the trigger when it is last",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a non-modal popover that contains a frame › shift-tabbing out of the frame focuses the item before it",
+            "status": "failed",
+            "expectedStatus": "passed",
+            "outcome": "unexpected",
+            "errors": [
+              "Error: expect(locator).toBeFocused() failed\n\nLocator: getByText('first', { exact: true })\nExpected: focused\nTimeout: 20000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeFocused\" getByText('first', { exact: true }) with timeout 20000ms\n  - waiting for getByText('first', { exact: true })\n\n\n  604 |     await page.keyboard.press('Shift+Tab');\n  605 |\n> 606 |     await expect(page.getByText('first', { exact: true })).toBeFocused();\n      |                                                            ^\n  607 |     await expect(page.getByRole('dialog')).toBeVisible();\n  608 |   });\n  609 | });\n    at <checkout>/radix-ui/e2e/popover.spec.ts:606:60"
+            ]
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "given a custom anchor rendered before the trigger › positions the content against the anchor rather than the trigger",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "non-modal popover nested in dialog › dismisses both the popover and the dialog when clicking outside both layers",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "popover.spec.ts",
+            "title": "modal popover nested in dialog › dismisses only the popover when clicking outside the popover",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          }
+        ]
+      },
+      "diagnostics": [
+        {
+          "runner": "bloodwright",
+          "scope": "popover.spec.ts only, before fix",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 42113.7,
+          "counts": {
+            "total": 41,
+            "passed": 40,
+            "failed": 1,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "popover.spec.ts",
+              "title": "given nested non-modal popovers that do not loop focus › tabbing out of the nested popover focuses the element after its trigger",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  getByRole('dialog')\nExpected: 1\nReceived: 2\nTimeout:  20000ms\n\nCall log:\n  - Expect \"toHaveCount\" getByRole('dialog') with timeout 20000ms\n  - waiting for getByRole('dialog')\n    198 × locator resolved to 2 elements\n        - unexpected value \"2\"\n\n\n  298 |\n  299 |     await expect(page.getByText('outer last', { exact: true })).toBeFocused();\n> 300 |     await expect(page.getByRole('dialog')).toHaveCount(1);\n      |                                            ^\n  301 |\n  302 |     await page.keyboard.press('Tab');\n  303 |\n    at <checkout>/radix-ui/e2e/popover.spec.ts:300:44"
+              ]
+            }
+          ]
+        },
+        {
+          "runner": "stock",
+          "scope": "popover.spec.ts only",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "counts": {
+            "total": 41,
+            "passed": 41,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "nonPassingTests": [],
+          "reporterDurationMs": 31922.357
+        },
+        {
+          "runner": "bloodwright",
+          "scope": "Five repeats of three selected Tab tests, before fix",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 49267.4,
+          "counts": {
+            "total": 15,
+            "passed": 14,
+            "failed": 1,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "popover.spec.ts",
+              "title": "given a non-modal popover that contains a frame › tabbing out of the frame focuses the element after the trigger when it is last",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(locator).toBeFocused() failed\n\nLocator:  getByText('after', { exact: true })\nExpected: focused\nReceived: inactive\nTimeout:  20000ms\n\nCall log:\n  - Expect \"toBeFocused\" getByText('after', { exact: true }) with timeout 20000ms\n  - waiting for getByText('after', { exact: true })\n    197 × locator resolved to <button>after</button>\n        - unexpected value \"inactive\"\n\n\n  597 |     await page.keyboard.press('Tab');\n  598 |\n> 599 |     await expect(page.getByText('after', { exact: true })).toBeFocused();\n      |                                                            ^\n  600 |     await expect(page.getByRole('dialog')).toHaveCount(0);\n  601 |   });\n  602 |\n    at <checkout>/radix-ui/e2e/popover.spec.ts:599:60"
+              ]
+            }
+          ]
+        },
+        {
+          "runner": "stock",
+          "scope": "Five repeats of three selected Tab tests",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "counts": {
+            "total": 15,
+            "passed": 15,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "nonPassingTests": [],
+          "reporterDurationMs": 28577.155
+        },
+        {
+          "scope": "Instrumented forward-Tab story, ten repeats per runner, same Chrome",
+          "bloodwright": {
+            "passed": 9,
+            "failed": 1
+          },
+          "stock": {
+            "passed": 4,
+            "failed": 6
+          },
+          "finding": "On failed runs in both arms, Chrome focused the before button instead of reaching the sentinel that redirects to after. The cause of the skipped sentinel was not isolated."
+        },
+        {
+          "runner": "bloodwright",
+          "scope": "Six repeats of the reverse-Tab iframe test, after fix",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 46120.3,
+          "counts": {
+            "total": 6,
+            "passed": 5,
+            "failed": 1,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "popover.spec.ts",
+              "title": "given a non-modal popover that contains a frame › shift-tabbing out of the frame focuses the item before it",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(locator).toBeFocused() failed\n\nLocator: getByText('first', { exact: true })\nExpected: focused\nTimeout: 20000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeFocused\" getByText('first', { exact: true }) with timeout 20000ms\n  - waiting for getByText('first', { exact: true })\n    - locator resolved to <button tabindex=\"-1\">first</button>\n    - unexpected value \"inactive\"\n\n\n  604 |     await page.keyboard.press('Shift+Tab');\n  605 |\n> 606 |     await expect(page.getByText('first', { exact: true })).toBeFocused();\n      |                                                            ^\n  607 |     await expect(page.getByRole('dialog')).toBeVisible();\n  608 |   });\n  609 | });\n    at <checkout>/radix-ui/e2e/popover.spec.ts:606:60"
+              ]
+            }
+          ]
+        },
+        {
+          "runner": "stock",
+          "scope": "Six repeats of the reverse-Tab iframe test",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "counts": {
+            "total": 6,
+            "passed": 5,
+            "failed": 1,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "popover.spec.ts",
+              "title": "given a non-modal popover that contains a frame › shift-tabbing out of the frame focuses the item before it",
+              "status": "failed",
+              "errors": [
+                "Error: expect(locator).toBeFocused() failed\n\nLocator: getByText('first', { exact: true })\nExpected: focused\nTimeout: 20000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeFocused\" with timeout 20000ms\n  - waiting for getByText('first', { exact: true })\n\n\n  604 |     await page.keyboard.press('Shift+Tab');\n  605 |\n> 606 |     await expect(page.getByText('first', { exact: true })).toBeFocused();\n      |                                                            ^\n  607 |     await expect(page.getByRole('dialog')).toBeVisible();\n  608 |   });\n  609 | });\n    at <checkout>/radix-ui/e2e/popover.spec.ts:606:60"
+              ]
+            }
+          ],
+          "reporterDurationMs": 49907.745
+        }
+      ]
+    },
+    {
+      "id": "slidev",
+      "playwrightVersion": "1.66.0",
+      "setup": [
+        "pnpm 12.29.0 frozen workspace install; targeted Turbo workspace build succeeded after using a local Corepack shim for nested pnpm commands.",
+        "Config starts a local slide deck and declares only Chromium. pnpm install updated skills-lock.json; this is unrelated to the specs and config."
+      ],
+      "upstreamWorkingTreeStatus": "M skills-lock.json",
+      "baseline": {
+        "stock": {
+          "browserVersion": "Chrome Headless Shell 160.0.8195.19",
+          "wallMs": 106574.2,
+          "counts": {
+            "total": 88,
+            "passed": 86,
+            "failed": 2,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "basic.spec.ts",
+              "title": "Basic › marks only the currently visible slide with slidev-page-active",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/1\"\nReceived: \"http://localhost:3041/automatic-drag-width\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    5 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/2\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/6\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/5\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/7\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/6?clicks=5\"\n    5 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/automatic-drag-width\"\n\n\n  326 |     // Backward navigation restores the active class to slide 1\n  327 |     await page.keyboard.press('ArrowLeft')\n> 328 |     await expect(page).toHaveURL('/1')\n      |                        ^\n  329 |     await expect(page.locator('#slideshow .slidev-page-active')).toHaveCount(1)\n  330 |     await expect(page1).toHaveClass(/slidev-page-active/)\n  331 |     await expect(page2).not.toHaveClass(/slidev-page-active/)\n    at <checkout>/slidev/e2e/basic.spec.ts:328:24"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "presenter.spec.ts",
+              "title": "Presenter mode and live sync › joining via bare entry URL or reloading a stale URL keeps other windows in place",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/3\"\nReceived: \"http://localhost:3041/1\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    5 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/7\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/17\"\n    5 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/20\"\n    3 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/1\"\n\n\n  141 |     await playPage.goto('/')\n  142 |     await waitForSlideReady(playPage)\n> 143 |     await expect(playPage).toHaveURL('/3')\n      |                            ^\n  144 |     await expect(presenterA).toHaveURL('/presenter/3')\n  145 |\n  146 |     // Reloading a tab from a stale URL (/1) rejoins slide 3 without pulling Presenter A back\n    at <checkout>/slidev/e2e/presenter.spec.ts:143:28"
+              ]
+            }
+          ]
+        },
+        "bloodwright": {
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 133685.2,
+          "counts": {
+            "total": 88,
+            "passed": 83,
+            "failed": 5,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "basic.spec.ts",
+              "title": "Basic › basic nav",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first() with timeout 5000ms\n  - waiting for locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first()\n\n\n   at helpers/nav.ts:9\n\n   7 |\n   8 | export async function waitForSlide(page: Page, no: number) {\n>  9 |   await expect(page.locator(`#slideshow .slidev-page-${no}.slidev-page-active [class*=\"slidev-layout\"]`).first()).toBeVisible()\n     |                                                                                                                   ^\n  10 | }\n  11 |\n  12 | export async function revealNavControls(page: Page) {\n    at waitForSlide (<checkout>/slidev/e2e/helpers/nav.ts:9:115)\n    at goPage (<checkout>/slidev/e2e/helpers/nav.ts:33:9)\n    at async <checkout>/slidev/e2e/basic.spec.ts:33:5"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "image-layout.spec.ts",
+              "title": "Image layouts › applies image object options on image-right-string-style",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')\n\n  102 |         expect(metrics.contentHasCustomClass).toBe(true)\n  103 |         expect(metrics.contentHasImageClass).toBe(false)\n> 104 |       }).toPass()\n      |          ^\n  105 |     })\n  106 |   }\n  107 |\n    at <anonymous>:75:35\n    at HTMLDivElement.<anonymous> (<anonymous>:87:11)\n\nCall Log:\n- Test timeout of 30000ms exceeded\n    at <anonymous>:75:35\n    at HTMLDivElement.<anonymous> (<anonymous>:87:11)\n    at <checkout>/slidev/e2e/image-layout.spec.ts:104:10"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "navigation.spec.ts",
+              "title": "Navigation, shortcuts, and theme › supports Space, Shift+Space, Shift+Arrow, and PageUp/PageDown shortcuts",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/6\"\nReceived: \"http://localhost:3041/6?clicks=2\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    51 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/6?clicks=2\"\n\n\n  16 |\n  17 |     await page.keyboard.press('Shift+Space')\n> 18 |     await expect(page).toHaveURL('/6')\n     |                        ^\n  19 |\n  20 |     // Shift+ArrowRight skips all remaining clicks and jumps straight to the next slide\n  21 |     await page.keyboard.press('Shift+ArrowRight')\n    at <checkout>/slidev/e2e/navigation.spec.ts:18:24"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "presenter.spec.ts",
+              "title": "Presenter mode and live sync › syncs navigation from Presenter to Play viewer and Notes viewer",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected pattern: /\\/presenter\\/3(\\?clicks=0)?$/\nReceived string:  \"http://localhost:3041/presenter/nav-controls-links\"\nTimeout: 5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    20 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/presenter/automatic-drag-width\"\n    15 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/presenter/19\"\n    16 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/presenter/nav-controls-links\"\n\n\n  70 |     await playPage.keyboard.press('ArrowRight')\n  71 |     await expect(playPage).toHaveURL('/3')\n> 72 |     await expect(presenterPage).toHaveURL(/\\/presenter\\/3(\\?clicks=0)?$/)\n     |                                 ^\n  73 |     await expect(notesPage.getByText('No notes for Slide 3.')).toBeVisible()\n  74 |\n  75 |     await playPage.close()\n    at <checkout>/slidev/e2e/presenter.spec.ts:72:33"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "presenter.spec.ts",
+              "title": "Presenter mode and live sync › syncs between multiple presenter views without follower echoes",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/presenter/1\"\nReceived: \"http://localhost:3041/presenter/20\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    8 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/presenter/17\"\n    42 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/presenter/20\"\n\n\n  89 |     await presenterB.goto('/presenter')\n  90 |     await expect(presenterB.locator('.grid-container')).toBeVisible()\n> 91 |     await expect(presenterB).toHaveURL('/presenter/1')\n     |                              ^\n  92 |\n  93 |     // Wait past server-ref's 10ms debounce before counting movement echoes\n  94 |     await presenterA.waitForTimeout(100)\n    at <checkout>/slidev/e2e/presenter.spec.ts:91:30"
+              ]
+            }
+          ]
+        }
+      },
+      "stockPassingBloodwrightFailing": [
+        {
+          "project": "chromium",
+          "file": "basic.spec.ts",
+          "title": "Basic › basic nav",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first() with timeout 5000ms\n  - waiting for locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first()\n\n\n   at helpers/nav.ts:9\n\n   7 |\n   8 | export async function waitForSlide(page: Page, no: number) {\n>  9 |   await expect(page.locator(`#slideshow .slidev-page-${no}.slidev-page-active [class*=\"slidev-layout\"]`).first()).toBeVisible()\n     |                                                                                                                   ^\n  10 | }\n  11 |\n  12 | export async function revealNavControls(page: Page) {\n    at waitForSlide (<checkout>/slidev/e2e/helpers/nav.ts:9:115)\n    at goPage (<checkout>/slidev/e2e/helpers/nav.ts:33:9)\n    at async <checkout>/slidev/e2e/basic.spec.ts:33:5"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "image-layout.spec.ts",
+          "title": "Image layouts › applies image object options on image-right-string-style",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')\n\n  102 |         expect(metrics.contentHasCustomClass).toBe(true)\n  103 |         expect(metrics.contentHasImageClass).toBe(false)\n> 104 |       }).toPass()\n      |          ^\n  105 |     })\n  106 |   }\n  107 |\n    at <anonymous>:75:35\n    at HTMLDivElement.<anonymous> (<anonymous>:87:11)\n\nCall Log:\n- Test timeout of 30000ms exceeded\n    at <anonymous>:75:35\n    at HTMLDivElement.<anonymous> (<anonymous>:87:11)\n    at <checkout>/slidev/e2e/image-layout.spec.ts:104:10"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "navigation.spec.ts",
+          "title": "Navigation, shortcuts, and theme › supports Space, Shift+Space, Shift+Arrow, and PageUp/PageDown shortcuts",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/6\"\nReceived: \"http://localhost:3041/6?clicks=2\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    51 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/6?clicks=2\"\n\n\n  16 |\n  17 |     await page.keyboard.press('Shift+Space')\n> 18 |     await expect(page).toHaveURL('/6')\n     |                        ^\n  19 |\n  20 |     // Shift+ArrowRight skips all remaining clicks and jumps straight to the next slide\n  21 |     await page.keyboard.press('Shift+ArrowRight')\n    at <checkout>/slidev/e2e/navigation.spec.ts:18:24"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "presenter.spec.ts",
+          "title": "Presenter mode and live sync › syncs navigation from Presenter to Play viewer and Notes viewer",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: expect(page).toHaveURL(expected) failed\n\nExpected pattern: /\\/presenter\\/3(\\?clicks=0)?$/\nReceived string:  \"http://localhost:3041/presenter/nav-controls-links\"\nTimeout: 5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    20 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/presenter/automatic-drag-width\"\n    15 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/presenter/19\"\n    16 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/presenter/nav-controls-links\"\n\n\n  70 |     await playPage.keyboard.press('ArrowRight')\n  71 |     await expect(playPage).toHaveURL('/3')\n> 72 |     await expect(presenterPage).toHaveURL(/\\/presenter\\/3(\\?clicks=0)?$/)\n     |                                 ^\n  73 |     await expect(notesPage.getByText('No notes for Slide 3.')).toBeVisible()\n  74 |\n  75 |     await playPage.close()\n    at <checkout>/slidev/e2e/presenter.spec.ts:72:33"
+          ]
+        },
+        {
+          "project": "chromium",
+          "file": "presenter.spec.ts",
+          "title": "Presenter mode and live sync › syncs between multiple presenter views without follower echoes",
+          "status": "failed",
+          "expectedStatus": "passed",
+          "outcome": "unexpected",
+          "errors": [
+            "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/presenter/1\"\nReceived: \"http://localhost:3041/presenter/20\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    8 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/presenter/17\"\n    42 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/presenter/20\"\n\n\n  89 |     await presenterB.goto('/presenter')\n  90 |     await expect(presenterB.locator('.grid-container')).toBeVisible()\n> 91 |     await expect(presenterB).toHaveURL('/presenter/1')\n     |                              ^\n  92 |\n  93 |     // Wait past server-ref's 10ms debounce before counting movement echoes\n  94 |     await presenterA.waitForTimeout(100)\n    at <checkout>/slidev/e2e/presenter.spec.ts:91:30"
+          ]
+        }
+      ],
+      "postFixBloodwright": {
+        "scope": "basic.spec.ts, image-layout.spec.ts, navigation.spec.ts, presenter.spec.ts (one worker)",
+        "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+        "wallMs": 41853.1,
+        "counts": {
+          "total": 39,
+          "passed": 39,
+          "failed": 0,
+          "skipped": 0,
+          "notRun": 0
+        },
+        "exitCode": 0,
+        "tests": [
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › basic nav",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › should nav correctly",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › named slots",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › clicks map",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › overview nav",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › deep nested lists",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › slot in v-clicks",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › click animation presets",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › click animation from frontmatter",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › click animation hierarchy and override",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › annotated code block in v-click",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › v-click.mount",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › marks only the currently visible slide with slidev-page-active",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › marks the main slide active in presenter mode without marking Next preview",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › v-switch open-ended range",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › v-click display-none collapses layout while preserving DOM state",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "basic.spec.ts",
+            "title": "Basic › exposes data-slidev-clicks across play, presenter, overview, and print modes",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › shows a 30% image column on the left",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › shows a 30% image column on the right",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › shows a 50% image column on the left",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › shows a 50% image column on the right",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › shows a 320px image column on the left",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › shows a 320px image column on the right",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › applies image object options on image-left-options",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › applies image object options on image-right-string-style",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "image-layout.spec.ts",
+            "title": "Image layouts › applies image object options on the image layout",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Navigation, shortcuts, and theme › supports Space, Shift+Space, Shift+Arrow, and PageUp/PageDown shortcuts",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Navigation, shortcuts, and theme › navigates slides via NavControls toolbar buttons",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Navigation, shortcuts, and theme › supports Goto dialog fuzzy search by title and Escape dismissal",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Navigation, shortcuts, and theme › toggles dark mode via shortcut and button and persists across reload",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Navigation, shortcuts, and theme › does not block bottom-left slide links and buttons while auto-hide NavControls is hidden",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Navigation, shortcuts, and theme › keeps NavControls open smoothly across buttons, menus, and teleported floating poppers",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Navigation, shortcuts, and theme › preserves full-width persistNav on vertical viewports",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Touch on the black area around the slide › a tap or a mouse click navigates to the side it lands on",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "navigation.spec.ts",
+            "title": "Touch on the black area around the slide › a swipe navigates once, in the swipe direction",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "presenter.spec.ts",
+            "title": "Presenter mode and live sync › renders speaker notes and cycles presenter layouts",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "presenter.spec.ts",
+            "title": "Presenter mode and live sync › syncs navigation from Presenter to Play viewer and Notes viewer",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "presenter.spec.ts",
+            "title": "Presenter mode and live sync › syncs between multiple presenter views without follower echoes",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          },
+          {
+            "project": "chromium",
+            "file": "presenter.spec.ts",
+            "title": "Presenter mode and live sync › joining via bare entry URL or reloading a stale URL keeps other windows in place",
+            "status": "passed",
+            "expectedStatus": "passed",
+            "outcome": "expected",
+            "errors": []
+          }
+        ]
+      },
+      "diagnostics": [
+        {
+          "runner": "bloodwright",
+          "scope": "Four selected specs, before fix",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 55373.3,
+          "counts": {
+            "total": 39,
+            "passed": 36,
+            "failed": 3,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "basic.spec.ts",
+              "title": "Basic › basic nav",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first() with timeout 5000ms\n  - waiting for locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first()\n\n\n   at helpers/nav.ts:9\n\n   7 |\n   8 | export async function waitForSlide(page: Page, no: number) {\n>  9 |   await expect(page.locator(`#slideshow .slidev-page-${no}.slidev-page-active [class*=\"slidev-layout\"]`).first()).toBeVisible()\n     |                                                                                                                   ^\n  10 | }\n  11 |\n  12 | export async function revealNavControls(page: Page) {\n    at waitForSlide (<checkout>/slidev/e2e/helpers/nav.ts:9:115)\n    at goPage (<checkout>/slidev/e2e/helpers/nav.ts:33:9)\n    at async <checkout>/slidev/e2e/basic.spec.ts:33:5"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "navigation.spec.ts",
+              "title": "Navigation, shortcuts, and theme › supports Space, Shift+Space, Shift+Arrow, and PageUp/PageDown shortcuts",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/6\"\nReceived: \"http://localhost:3041/16\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    6 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/6?clicks=2\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/1\"\n    7 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/9\"\n    2 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/2\"\n    6 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/1\"\n    5 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/11\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/1\"\n    9 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/12\"\n    5 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/14\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/1\"\n    5 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/15\"\n    - locator resolved to <html lang=\"en\" class=\"light\">…</html>\n    - unexpected value \"http://localhost:3041/1\"\n    4 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n      - unexpected value \"http://localhost:3041/16\"\n\n\n  16 |\n  17 |     await page.keyboard.press('Shift+Space')\n> 18 |     await expect(page).toHaveURL('/6')\n     |                        ^\n  19 |\n  20 |     // Shift+ArrowRight skips all remaining clicks and jumps straight to the next slide\n  21 |     await page.keyboard.press('Shift+ArrowRight')\n    at <checkout>/slidev/e2e/navigation.spec.ts:18:24"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "navigation.spec.ts",
+              "title": "Navigation, shortcuts, and theme › does not block bottom-left slide links and buttons while auto-hide NavControls is hidden",
+              "status": "timedOut",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Test timeout of 30000ms exceeded. Waiting for locator(\"#slideshow .e2e-corner-link\").hover(): element not visible"
+              ]
+            }
+          ]
+        },
+        {
+          "runner": "stock",
+          "scope": "Four selected specs",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "counts": {
+            "total": 39,
+            "passed": 37,
+            "failed": 2,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "basic.spec.ts",
+              "title": "Basic › basic nav",
+              "status": "failed",
+              "errors": [
+                "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first() with timeout 5000ms\n  - waiting for locator('#slideshow .slidev-page-5.slidev-page-active [class*=\"slidev-layout\"]').first()\n\n\n   at helpers/nav.ts:9\n\n   7 |\n   8 | export async function waitForSlide(page: Page, no: number) {\n>  9 |   await expect(page.locator(`#slideshow .slidev-page-${no}.slidev-page-active [class*=\"slidev-layout\"]`).first()).toBeVisible()\n     |                                                                                                                   ^\n  10 | }\n  11 |\n  12 | export async function revealNavControls(page: Page) {\n    at waitForSlide (<checkout>/slidev/e2e/helpers/nav.ts:9:115)\n    at goPage (<checkout>/slidev/e2e/helpers/nav.ts:33:9)\n    at <checkout>/slidev/e2e/basic.spec.ts:33:5"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "image-layout.spec.ts",
+              "title": "Image layouts › applies image object options on image-right-string-style",
+              "status": "failed",
+              "errors": [
+                "Error: locator.evaluate: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')\n    at eval (eval at evaluate (:377:30), <anonymous>:3:35)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)\n\nCall Log:\n- Test timeout of 30000ms exceeded\n    at eval (eval at evaluate (:377:30), <anonymous>:3:35)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)\n    at <checkout>/slidev/e2e/image-layout.spec.ts:104:10"
+              ]
+            }
+          ],
+          "reporterDurationMs": 46146.049
+        },
+        {
+          "runner": "bloodwright",
+          "scope": "Three repeats each of basic nav and the keyboard shortcut test, before fix",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 22790,
+          "counts": {
+            "total": 6,
+            "passed": 3,
+            "failed": 3,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 1,
+          "nonPassingTests": [
+            {
+              "project": "chromium",
+              "file": "navigation.spec.ts",
+              "title": "Navigation, shortcuts, and theme › supports Space, Shift+Space, Shift+Arrow, and PageUp/PageDown shortcuts",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/6\"\nReceived: \"http://localhost:3041/6?clicks=2\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    51 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/6?clicks=2\"\n\n\n  16 |\n  17 |     await page.keyboard.press('Shift+Space')\n> 18 |     await expect(page).toHaveURL('/6')\n     |                        ^\n  19 |\n  20 |     // Shift+ArrowRight skips all remaining clicks and jumps straight to the next slide\n  21 |     await page.keyboard.press('Shift+ArrowRight')\n    at <checkout>/slidev/e2e/navigation.spec.ts:18:24"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "navigation.spec.ts",
+              "title": "Navigation, shortcuts, and theme › supports Space, Shift+Space, Shift+Arrow, and PageUp/PageDown shortcuts",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/6\"\nReceived: \"http://localhost:3041/6?clicks=2\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    52 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/6?clicks=2\"\n\n\n  16 |\n  17 |     await page.keyboard.press('Shift+Space')\n> 18 |     await expect(page).toHaveURL('/6')\n     |                        ^\n  19 |\n  20 |     // Shift+ArrowRight skips all remaining clicks and jumps straight to the next slide\n  21 |     await page.keyboard.press('Shift+ArrowRight')\n    at <checkout>/slidev/e2e/navigation.spec.ts:18:24"
+              ]
+            },
+            {
+              "project": "chromium",
+              "file": "navigation.spec.ts",
+              "title": "Navigation, shortcuts, and theme › supports Space, Shift+Space, Shift+Arrow, and PageUp/PageDown shortcuts",
+              "status": "failed",
+              "expectedStatus": "passed",
+              "outcome": "unexpected",
+              "errors": [
+                "Error: expect(page).toHaveURL(expected) failed\n\nExpected: \"http://localhost:3041/6\"\nReceived: \"http://localhost:3041/6?clicks=2\"\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toHaveURL\" with timeout 5000ms\n    51 × locator resolved to <html lang=\"en\" class=\"light\">…</html>\n       - unexpected value \"http://localhost:3041/6?clicks=2\"\n\n\n  16 |\n  17 |     await page.keyboard.press('Shift+Space')\n> 18 |     await expect(page).toHaveURL('/6')\n     |                        ^\n  19 |\n  20 |     // Shift+ArrowRight skips all remaining clicks and jumps straight to the next slide\n  21 |     await page.keyboard.press('Shift+ArrowRight')\n    at <checkout>/slidev/e2e/navigation.spec.ts:18:24"
+              ]
+            }
+          ]
+        },
+        {
+          "runner": "bloodwright",
+          "scope": "Three repeats of the keyboard shortcut test, after fix",
+          "browserVersion": "Google Chrome for Testing 156.0.8078.47",
+          "wallMs": 6369.1,
+          "counts": {
+            "total": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "notRun": 0
+          },
+          "exitCode": 0,
+          "nonPassingTests": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,915 @@
+namespace bloodwright
+
+// An opt-in MCP server that drives Chromium itself over `--remote-debugging-pipe`. It serves a
+// subset of packages/bloodwright/mcp.js with one session and one tab. Snapshot text and page
+// scripts must match snapshot.js and direct-session.js.
+
+priv fn q(value: str) -> str { std.json.encode(value) }
+
+// ---- JSON reading ----
+
+priv fn dig(cursor: std.json.Cursor, path: [str]) -> Option<str> {
+    if path.len() == 0u64 {
+        let .Ok(raw) = try std.json.Cursor.raw(cursor) else { return .None }
+        let .Ok(text) = try std.bytes.to_str(raw) else { return .None }
+        return .Some(text.clone())
+    }
+    let .Ok(found) = try std.json.Cursor.get_field(cursor, path[0u64]) else { return .None }
+    let .Some(next) = found else { return .None }
+    dig(next, path[1u64..path.len()])
+}
+
+// The raw JSON text of the value at `path`.
+priv fn at(json: str, path: [str]) -> Option<str> {
+    let bytes = std.bytes.of_str(json)
+    dig(std.json.Cursor.new(bytes.view_of()), path)
+}
+
+// The decoded string held by raw JSON text, if it is a string.
+priv fn string_of(raw: str) -> Option<str> {
+    if !raw.starts_with("\"") { return .None }
+    let .Ok(value) = try std.json.decode<str>(raw) else { return .None }
+    .Some(move value)
+}
+
+priv fn get_str(json: str, path: [str]) -> Option<str> {
+    let .Some(raw) = at(json, path) else { return .None }
+    string_of(raw)
+}
+
+priv fn get_u64(json: str, path: [str]) -> Option<u64> {
+    let .Some(raw) = at(json, path) else { return .None }
+    let number: Option<u64> = try std.num.parse_u64(raw)
+    number
+}
+
+priv fn elements(json: str) -> Vec<str> {
+    let list: Vec<str> = Vec.new()
+    let bytes = std.bytes.of_str(json)
+    let cursor = std.json.Cursor.new(bytes.view_of())
+    loop {
+        let .Ok(step) = try std.json.Cursor.next_elem(mut cursor) else { break }
+        let .Some(element) = step else { break }
+        let .Ok(raw) = try std.json.Cursor.raw(element) else { break }
+        let .Ok(text) = try std.bytes.to_str(raw) else { break }
+        list.push(text.clone())
+    }
+    list
+}
+
+priv fn keys(json: str) -> Vec<str> {
+    let list: Vec<str> = Vec.new()
+    let bytes = std.bytes.of_str(json)
+    let cursor = std.json.Cursor.new(bytes.view_of())
+    loop {
+        let .Ok(step) = try std.json.Cursor.next_field(mut cursor) else { break }
+        let .Some(field) = step else { break }
+        let .Ok(key) = try std.bytes.to_str(field.key_raw) else { break }
+        list.push(key.clone())
+    }
+    list
+}
+
+// ---- Snapshot text, as snapshot.js formats it ----
+
+priv struct Node {
+    id: str,
+    parent: str,
+    role: str,
+    name: str,
+    value: Option<str>,
+    ignored: bool,
+    focusable: bool,
+    states: str,
+    backend: Option<u64>,
+    child_ids: Vec<str>,
+    session_id: str,
+}
+
+priv struct Ref { backend: u64, ref: str, session_id: str }
+
+priv struct Tree { lines: Vec<str>, refs: Vec<Ref>, total: u64 }
+
+priv fn parse_node(json: str) -> Node {
+    let focusable = false
+    let flags: Map<str, str> = Map.new()
+    for property in elements(at(json, ["properties"]) ?? "[]") {
+        let name = get_str(property, ["name"]) ?? ""
+        let value = at(property, ["value", "value"]) ?? ""
+        if name == "focusable" { focusable = value == "true" }
+        flags.insert(move name, move value)
+    }
+    let states = ""
+    for state in ["focused", "checked", "disabled", "expanded", "selected", "pressed"] {
+        let flag = flags.lookup(state.clone()) ?? ""
+        if flag == "true" || flag == "\"true\"" {
+            states.push(" [$state]")
+        } else if flag == "\"mixed\"" {
+            states.push(" [$state=mixed]")
+        }
+    }
+    let value: Option<str> = .None
+    if at(json, ["value", "value"]) is .Some(raw) {
+        if raw != "null" { value = .Some(string_of(raw) ?? raw.clone()) }
+    }
+    let child_ids: Vec<str> = Vec.new()
+    for child in elements(at(json, ["childIds"]) ?? "[]") { child_ids.push(string_of(child) ?? "") }
+    Node {
+        id: get_str(json, ["nodeId"]) ?? "",
+        parent: get_str(json, ["parentId"]) ?? "",
+        role: get_str(json, ["role", "value"]) ?? "none",
+        name: get_str(json, ["name", "value"]) ?? "",
+        value: move value,
+        ignored: (at(json, ["ignored"]) ?? "") == "true",
+        focusable,
+        states: move states,
+        backend: get_u64(json, ["backendDOMNodeId"]),
+        child_ids: move child_ids,
+        session_id: "",
+    }
+}
+
+priv fn interactive_role(role: str) -> bool {
+    let roles = [
+        "button", "link", "textbox", "searchbox", "checkbox", "radio", "combobox", "listbox",
+        "option", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "switch", "slider",
+        "spinbutton", "treeitem",
+    ]
+    for candidate in roles {
+        if candidate == role { return true }
+    }
+    false
+}
+
+priv fn structural(role: str) -> bool { role == "none" || role == "presentation" || role == "InlineTextBox" }
+
+priv fn is_space(c: u32) -> bool {
+    c == 32u32 || (c >= 9u32 && c <= 13u32) || c == 160u32 || c == 5760u32 || (c >= 8192u32 && c <= 8202u32)
+        || c == 8232u32 || c == 8233u32 || c == 8239u32 || c == 8287u32 || c == 12288u32 || c == 65279u32
+}
+
+priv fn normalize(text: str) -> str {
+    let out = ""
+    let gap = false
+    for c in text.chars() {
+        if is_space(c) {
+            gap = out.len() > 0u64
+        } else {
+            if gap { out.push(" ") }
+            gap = false
+            std.text.push_char(mut out, c)
+        }
+    }
+    out
+}
+
+priv fn visible(text: str) -> bool {
+    for c in text.chars() {
+        if c == 10u32 || !is_space(c) { return true }
+    }
+    false
+}
+
+// The static text below a node, or `None` when something else there gets its own line.
+priv fn text_children(nodes: [Node], children: [Vec<u64>], node: u64) -> Option<Vec<u64>> {
+    let texts: Vec<u64> = Vec.new()
+    let pending: Vec<u64> = Vec.new()
+    let i = children[node].len()
+    while i > 0u64 {
+        i = i - 1u64
+        pending.push(children[node][i])
+    }
+    while pending.len() > 0u64 {
+        let .Ok(child) = try pending.pop() else { break }
+        let role = nodes[child].role.clone()
+        if role == "StaticText" && !nodes[child].ignored {
+            texts.push(child)
+            continue
+        }
+        if !nodes[child].ignored && !structural(role) && (role != "generic" || nodes[child].name != "") {
+            return .None
+        }
+        let j = children[child].len()
+        while j > 0u64 {
+            j = j - 1u64
+            pending.push(children[child][j])
+        }
+    }
+    .Some(move texts)
+}
+
+priv struct Visit { node: u64, depth: u64 }
+
+priv fn format_tree(nodes: [Node], interactive: bool) -> Tree {
+    format_tree_with_root(nodes, interactive, false, .None)
+}
+
+priv fn format_tree_with_root(nodes: [Node], interactive: bool, aria: bool, root: Option<u64>) -> Tree {
+    let index: Map<str, u64> = Map.new()
+    for i in 0..nodes.len() { index.insert(nodes[i].id.clone(), i) }
+    let children: Vec<Vec<u64>> = Vec.new()
+    let listed: Vec<bool> = Vec.filled(nodes.len(), false)
+    let linked: Vec<Set<u64>> = Vec.new()
+    for i in 0..nodes.len() {
+        let list: Vec<u64> = Vec.new()
+        let seen: Set<u64> = Set.new()
+        for id in nodes[i].child_ids {
+            if index.lookup(id.clone()) is .Some(child) {
+                if seen.insert(child) { list.push(child) }
+            }
+        }
+        children.push(move list)
+        linked.push(move seen)
+    }
+    for i in 0..nodes.len() {
+        if index.lookup(nodes[i].parent.clone()) is .Some(parent) {
+            if linked[parent].insert(i) { children[parent].push(i) }
+        }
+    }
+    for list in children {
+        for child in list { listed[child] = true }
+    }
+
+    let lines: Vec<str> = Vec.new()
+    let refs: Vec<Ref> = Vec.new()
+    let total = 0u64
+    let visited: Vec<bool> = Vec.filled(nodes.len(), false)
+    let pending: Vec<Visit> = Vec.new()
+    let r = nodes.len()
+    while r > 0u64 {
+        r = r - 1u64
+        if (root is .Some(_) && nodes[r].backend == root && nodes[r].session_id == "")
+            || (root is .None && !listed[r]) {
+            pending.push(Visit { node: r, depth: 0u64 })
+        }
+    }
+    while pending.len() > 0u64 {
+        let .Ok(visit) = try pending.pop() else { break }
+        let i = visit.node
+        if visited[i] { continue }
+        visited[i] = true
+        let role = nodes[i].role.clone()
+        let name = nodes[i].name.clone()
+        let actionable = interactive_role(role) || nodes[i].focusable
+        let identifiable = actionable || role == "heading" || role == "img" || role == "cell"
+        let referable = identifiable && nodes[i].backend is .Some(_)
+        let emit = !nodes[i].ignored && !structural(role) && (role != "generic" || name != "") && (!aria || role != "RootWebArea")
+            && (role != "StaticText" || visible(name)) && (!interactive || (actionable && referable))
+
+        let inline = ""
+        if emit && !interactive && role != "StaticText" {
+            if text_children(nodes, children, i) is .Some(texts) {
+                let raw = ""
+                let direct = true
+                for child in texts {
+                    raw.push(nodes[child].name)
+                    if !children[i].contains(child) { direct = false }
+                }
+                let text = normalize(raw)
+                let has_value = nodes[i].value is .Some(_)
+                if name == "" && !has_value && text != "" && direct { inline = raw.clone() }
+                if texts.len() > 0u64 && (inline != "" || text == normalize(name)
+                    || text == normalize(nodes[i].value.clone() ?? "")) {
+                    for child in texts { visited[child] = true }
+                }
+            }
+        }
+
+        if emit {
+            total = total + 1u64
+            let line = ""
+            for _ in 0..visit.depth { line.push("  ") }
+            let output_role = if aria && role == "StaticText" { "text:" } else { role.clone() }
+            line.push("- $output_role")
+            if name != "" {
+                line.push(" ")
+                line.push(q(name))
+            }
+            if referable && !aria {
+                let backend = nodes[i].backend ?? 0u64
+                let number = refs.len() + 1u64
+                let ref = "e$number"
+                line.push(" [ref=$ref]")
+                refs.push(Ref { backend, ref: move ref, session_id: nodes[i].session_id.clone() })
+            }
+            if !aria { line.push(nodes[i].states) }
+            else {
+                for part in nodes[i].states.split(" [focused]") { line.push(part) }
+            }
+            if nodes[i].value is .Some(value) {
+                line.push(if aria { ": " } else { " value=" })
+                line.push(q(value))
+            }
+            if inline != "" {
+                line.push(": ")
+                line.push(q(inline))
+            }
+            lines.push(move line)
+        }
+
+        let deeper = if !interactive && emit { visit.depth + 1u64 } else { visit.depth }
+        let c = children[i].len()
+        while c > 0u64 {
+            c = c - 1u64
+            pending.push(Visit { node: children[i][c], depth: deeper })
+        }
+    }
+    Tree { lines: move lines, refs: move refs, total }
+}
+
+priv struct Delta { text: str, changed: bool }
+
+priv fn diff_lines(before: [str], after: [str]) -> Delta {
+    let start = 0u64
+    let before_end = before.len()
+    let after_end = after.len()
+    while start < before_end && start < after_end && before[start] == after[start] { start = start + 1u64 }
+    if start == before_end && start == after_end { return Delta { text: "(no changes)", changed: false } }
+    while before_end > start && after_end > start && before[before_end - 1u64] == after[after_end - 1u64] {
+        before_end = before_end - 1u64
+        after_end = after_end - 1u64
+    }
+    let n = before_end - start
+    let m = after_end - start
+    let width = m + 1u64
+    let size = (n + 1u64) * width
+    let usable = n > 0u64 && m > 0u64 && size <= 4000000u64
+    let lcs: Vec<u64> = Vec.filled(if usable { size } else { 0u64 }, 0u64)
+    if usable {
+        let i = n
+        while i > 0u64 {
+            i = i - 1u64
+            let j = m
+            while j > 0u64 {
+                j = j - 1u64
+                let cell = i * width + j
+                lcs[cell] = if before[start + i] == after[start + j] {
+                    1u64 + lcs[cell + width + 1u64]
+                } else {
+                    std.num.max(lcs[cell + width], lcs[cell + 1u64])
+                }
+            }
+        }
+    }
+    let out: Vec<str> = Vec.new()
+    let separator = false
+    let i = 0u64
+    let j = 0u64
+    while i < n || j < m {
+        if i < n && j < m && before[start + i] == after[start + j] {
+            i = i + 1u64
+            j = j + 1u64
+            separator = true
+            continue
+        }
+        if separator && out.len() > 0u64 { out.push("...") }
+        separator = false
+        let cell = i * width + j
+        if i < n && (j == m || !usable || lcs[cell + width] >= lcs[cell + 1u64]) {
+            let line = before[start + i].clone()
+            out.push("- $line")
+            i = i + 1u64
+        } else {
+            let line = after[start + j].clone()
+            out.push("+ $line")
+            j = j + 1u64
+        }
+    }
+    Delta { text: std.text.join(out, "\n"), changed: true }
+}
+
+// ---- CDP over the debugging pipe ----
+
+priv struct Ring<T> { items: Vec<T>, next: u64 }
+
+priv fn new_ring<T>() -> Ring<T> { Ring { items: Vec.new(), next: 0u64 } }
+
+priv fn ring_push<T>(mut ring: Ring<T>, move item: T) {
+    if ring.items.len() < 1000u64 {
+        ring.items.push(move item)
+    } else {
+        ring.items[ring.next] = move item
+    }
+    ring.next = (ring.next + 1u64) % 1000u64
+}
+
+priv struct RequestRecord {
+    id: str,
+    url: str,
+    method: str,
+    kind: Option<str>,
+    status: Option<str>,
+    failure: Option<str>,
+}
+
+priv struct Capture {
+    enabled: bool,
+    messages: Ring<str>,
+    requests: Ring<RequestRecord>,
+    active: Map<str, u64>,
+    unsupported: Vec<str>,
+}
+
+priv fn new_capture() -> Capture {
+    Capture { enabled: false, messages: new_ring(), requests: new_ring(), active: Map.new(), unsupported: Vec.new() }
+}
+
+priv fn optional_string(name: str, value: Option<str>) -> str {
+    if value is .Some(text) {
+        let encoded = q(text)
+        return ",\"$name\":$encoded"
+    }
+    ""
+}
+
+priv fn optional_raw(name: str, value: Option<str>) -> str {
+    if value is .Some(raw) { return ",\"$name\":$raw" }
+    ""
+}
+
+priv fn message_json(level: str, source: str, text: str, url: Option<str>, line: Option<u64>) -> str {
+    let encoded_level = q(level)
+    let encoded_source = q(source)
+    let encoded_text = q(text)
+    let location = if url == .Some("") { "" } else { optional_string("url", url) }
+    let number = if line is .Some(n) { ",\"line\":$n" } else { "" }
+    "{\"level\":$encoded_level,\"source\":$encoded_source,\"text\":$encoded_text$location$number}"
+}
+
+priv fn console_argument(arg: str) -> str {
+    if at(arg, ["value"]) is .Some(value) { return string_of(value) ?? value.clone() }
+    get_str(arg, ["unserializableValue"]) ?? get_str(arg, ["description"])
+        ?? get_str(arg, ["subtype"]) ?? get_str(arg, ["type"]) ?? ""
+}
+
+priv fn one_based(line: Option<u64>) -> Option<u64> {
+    if line is .Some(n) { .Some(n + 1u64) } else { .None }
+}
+
+priv fn capture_console(mut capture: Capture, method: str, params: str) {
+    let record = if method == "Runtime.consoleAPICalled" {
+        let args: Vec<str> = Vec.new()
+        for arg in elements(at(params, ["args"]) ?? "[]") { args.push(console_argument(arg)) }
+        let frames = elements(at(params, ["stackTrace", "callFrames"]) ?? "[]")
+        let frame = if frames.len() == 0u64 { "{}" } else { frames[0u64].clone() }
+        message_json(get_str(params, ["type"]) ?? "log", "console", std.text.join(args, " "),
+            get_str(frame, ["url"]), one_based(get_u64(frame, ["lineNumber"])))
+    } else if method == "Runtime.exceptionThrown" {
+        let details = at(params, ["exceptionDetails"]) ?? "{}"
+        message_json("error", "exception", get_str(details, ["exception", "description"]) ?? get_str(details, ["text"]) ?? "",
+            get_str(details, ["url"]), one_based(get_u64(details, ["lineNumber"])))
+    } else {
+        let entry = at(params, ["entry"]) ?? "{}"
+        message_json(get_str(entry, ["level"]) ?? "", get_str(entry, ["source"]) ?? "", get_str(entry, ["text"]) ?? "",
+            get_str(entry, ["url"]), get_u64(entry, ["lineNumber"]))
+    }
+    ring_push(mut capture.messages, move record)
+}
+
+priv fn capture_network(mut capture: Capture, method: str, params: str) {
+    let .Some(id) = get_str(params, ["requestId"]) else { return }
+    let active_slot = capture.active.lookup(id.clone())
+    if method == "Network.requestWillBeSent" {
+        let .Some(url) = get_str(params, ["request", "url"]) else { return }
+        let fragment = get_str(params, ["request", "urlFragment"]) ?? ""
+        if active_slot is .Some(i) && at(params, ["redirectResponse", "status"]) is .Some(status) {
+            capture.requests.items[i].status = .Some(status.clone())
+        }
+        let slot = capture.requests.next
+        if capture.requests.items.len() == 1000u64 {
+            let previous = capture.requests.items[slot].id.clone()
+            if capture.active.lookup(previous.clone()) == .Some(slot) { let _ = capture.active.remove(previous) }
+        }
+        ring_push(mut capture.requests, RequestRecord {
+            id: id.clone(), url: "$url$fragment", method: get_str(params, ["request", "method"]) ?? "",
+            kind: get_str(params, ["type"]), status: .None, failure: .None,
+        })
+        capture.active.insert(move id, slot)
+    } else if active_slot is .Some(i) {
+        if method == "Network.responseReceived" {
+            capture.requests.items[i].status = at(params, ["response", "status"])
+            if get_str(params, ["type"]) is .Some(kind) { capture.requests.items[i].kind = .Some(kind.clone()) }
+        } else {
+            if method == "Network.loadingFailed" {
+                let failure = get_str(params, ["blockedReason"]) ?? get_str(params, ["errorText"]) ?? ""
+                capture.requests.items[i].failure = .Some(move failure)
+            }
+            let _ = capture.active.remove(id)
+        }
+    }
+}
+
+priv fn request_json(request: RequestRecord) -> str {
+    let url = q(request.url)
+    let method = q(request.method)
+    let kind = optional_string("type", request.kind.clone())
+    let status = optional_raw("status", request.status.clone())
+    let failure = optional_string("failure", request.failure.clone())
+    "{\"url\":$url,\"method\":$method$kind$status$failure}"
+}
+
+priv fn capture_report(mut capture: Capture, console: bool, clear: bool) -> str {
+    let entries: Vec<str> = Vec.new()
+    if console {
+        let ring = capture.messages
+        let start = if ring.items.len() == 1000u64 { ring.next } else { 0u64 }
+        for i in 0..ring.items.len() { entries.push(ring.items[(start + i) % 1000u64].clone()) }
+        if clear { capture.messages = new_ring() }
+    } else {
+        let ring = capture.requests
+        let start = if ring.items.len() == 1000u64 { ring.next } else { 0u64 }
+        for i in 0..ring.items.len() { entries.push(request_json(ring.items[(start + i) % 1000u64])) }
+        if clear {
+            capture.requests = new_ring()
+            capture.active = Map.new()
+        }
+    }
+    let unsupported_json: Vec<str> = Vec.new()
+    for domain in capture.unsupported { unsupported_json.push(q(domain)) }
+    let unsupported = std.text.join(unsupported_json, ",")
+    let list = std.text.join(entries, ",")
+    let field = if console { "messages" } else { "requests" }
+    "{\"session\":\"default\",\"$field\":[$list],\"unsupported\":[$unsupported]}"
+}
+
+priv struct Oopif { session_id: str, target_id: str, parent_session_id: str, page_session: str }
+
+priv struct Browser {
+    chrome: std.sys.IoChild,
+    pending: std.bytes.Bytes,
+    loads: Vec<str>,
+    profile: str,
+    persistent: bool,
+    capture: Capture,
+    next: u64,
+    tab: str,
+    oopifs: Vec<Oopif>,
+    // When the navigation in progress gives up, in clock nanoseconds; zero outside one.
+    deadline: u64,
+    dispatched: bool,
+    url: str,
+    frame: str,
+    same_document: bool,
+    driver_response: Option<str>,
+    driver: DriverState,
+}
+
+priv fn send_message(mut browser: Browser, method: str, params: str, session: str) -> Result<u64, str> {
+    browser.next = browser.next + 1u64
+    let id = browser.next
+    let name = q(method)
+    let target = if session == "" { "" } else {
+        let encoded = q(session)
+        ",\"sessionId\":$encoded"
+    }
+    let message = std.bytes.of_str("{\"id\":$id,\"method\":$name,\"params\":$params$target}")
+    message.push(0u8)
+    let .Ok(_) = try std.sys.IoChild.write_all(mut browser.chrome, message) else {
+        return .Err("Browser disconnected")
+    }
+    .Ok(id)
+}
+
+priv fn next_message(mut browser: Browser) -> Result<str, str> needs { std.sys.Clock } {
+    let scanned = 0u64
+    loop {
+        let now = std.sys.Clock.now()
+        if browser.deadline != 0u64 && now >= browser.deadline { return .Err("Timed out waiting for the browser") }
+        let wait = if browser.deadline == 0u64 { 30000000000u64 } else { browser.deadline - now }
+        let size = browser.pending.len()
+        while scanned < size && browser.pending.view_of()[scanned] != 0u8 { scanned = scanned + 1u64 }
+        if scanned < size {
+            let .Ok(text) = try std.bytes.to_str(browser.pending.view_of()[0..scanned]) else {
+                return .Err("Invalid browser message")
+            }
+            let message = text.clone()
+            let rest = std.bytes.Bytes.new()
+            rest.push_bytes(browser.pending.view_of()[(scanned + 1u64)..size])
+            browser.pending = move rest
+            return .Ok(move message)
+        }
+        let .Ok(n) = try std.sys.IoChild.read_stdout_within(mut browser.chrome, mut browser.pending, wait) else {
+            return .Err("Timed out waiting for the browser")
+        }
+        if n == 0u64 { return .Err("Browser disconnected") }
+    }
+}
+
+priv fn auto_attach(mut browser: Browser, session_id: str) -> Result<u64, str> {
+    send_message(mut browser, "Target.setAutoAttach",
+        "{\"autoAttach\":true,\"waitForDebuggerOnStart\":false,\"flatten\":true,\"filter\":[{\"type\":\"iframe\"}]}", session_id)
+}
+
+priv fn has_oopif(browser: Browser, session_id: str) -> bool {
+    for frame in browser.oopifs { if frame.session_id == session_id { return true } }
+    false
+}
+
+priv fn page_has_oopifs(browser: Browser) -> bool {
+    for frame in browser.oopifs { if frame.page_session == browser.tab { return true } }
+    false
+}
+
+priv fn detach_oopif(mut browser: Browser, session_id: str) {
+    let removed: Set<str> = Set.new()
+    let _ = removed.insert(session_id.clone())
+    let kept: Vec<Oopif> = Vec.new()
+    for frame in browser.oopifs {
+        if removed.contains(frame.session_id.clone()) || removed.contains(frame.parent_session_id.clone()) {
+            let _ = removed.insert(frame.session_id.clone())
+        } else {
+            kept.push(frame.clone())
+        }
+    }
+    browser.oopifs = move kept
+}
+
+priv fn oopif_page(browser: Browser, session: str) -> Option<str> {
+    if session != "" && (session == browser.tab || driver_session(browser.driver, session) is .Some(_)) {
+        return .Some(session.clone())
+    }
+    for frame in browser.oopifs {
+        if frame.session_id == session { return .Some(frame.page_session.clone()) }
+    }
+    .None
+}
+
+priv fn handle_event(mut browser: Browser, message: str) {
+    let method = get_str(message, ["method"]) ?? ""
+    let session = get_str(message, ["sessionId"]) ?? ""
+    let page = driver_session(browser.driver, session)
+    if browser.driver_response is .Some(_) && session == browser.tab && method == "Network.responseReceived"
+        && get_str(message, ["params", "type"]) == .Some("Document")
+        && get_str(message, ["params", "frameId"]) == .Some(browser.frame.clone()) {
+        browser.driver_response = at(message, ["params"])
+    }
+    if method == "Page.javascriptDialogOpening" {
+        let _ = send_message(mut browser, "Page.handleJavaScriptDialog", "{\"accept\":false}", session)
+    } else if (session == browser.tab || page is .Some(_)) && method == "Page.frameNavigated" && at(message, ["params", "frame", "parentId"]) is .None {
+        let frame = get_str(message, ["params", "frame", "id"]) ?? ""
+        let url = get_str(message, ["params", "frame", "url"]) ?? ""
+        let fragment = get_str(message, ["params", "frame", "urlFragment"]) ?? ""
+        let address = "$url$fragment"
+        if page is .Some(i) {
+            browser.driver.pages[i].frame = frame.clone()
+            browser.driver.pages[i].url = address.clone()
+        }
+        if session == browser.tab {
+            browser.frame = move frame
+            browser.url = move address
+            if get_str(message, ["params", "type"]) == .Some("BackForwardCacheRestore") { browser.same_document = true }
+        }
+    } else if method == "Page.navigatedWithinDocument" {
+        let frame = get_str(message, ["params", "frameId"])
+        let address = get_str(message, ["params", "url"]) ?? ""
+        if page is .Some(i) && frame == .Some(browser.driver.pages[i].frame.clone()) {
+            browser.driver.pages[i].url = address.clone()
+        }
+        if session == browser.tab && frame == .Some(browser.frame.clone()) {
+            browser.url = move address
+            browser.same_document = true
+        }
+    } else if session == browser.tab && method == "Page.lifecycleEvent" && get_str(message, ["params", "frameId"]) == .Some(browser.frame.clone()) && get_str(message, ["params", "name"]) == .Some("load") {
+        browser.loads.push(get_str(message, ["params", "loaderId"]) ?? "")
+    } else if method == "Target.attachedToTarget" && get_str(message, ["params", "targetInfo", "type"]) == .Some("iframe")
+        && oopif_page(browser, session) is .Some(root) {
+        let child = get_str(message, ["params", "sessionId"]) ?? ""
+        let target_id = get_str(message, ["params", "targetInfo", "targetId"]) ?? ""
+        if child != "" && target_id != "" && !has_oopif(browser, child) {
+            let _ = auto_attach(mut browser, child)
+            browser.oopifs.push(Oopif {
+                session_id: move child, target_id: move target_id, parent_session_id: session.clone(), page_session: root.clone(),
+            })
+        }
+    } else if method == "Target.detachedFromTarget" {
+        let detached = get_str(message, ["params", "sessionId"]) ?? ""
+        if detached != "" { detach_oopif(mut browser, detached) }
+    }
+    if !browser.capture.enabled || session != browser.tab { return }
+    if method == "Runtime.consoleAPICalled" || method == "Runtime.exceptionThrown" || method == "Log.entryAdded" {
+        capture_console(mut browser.capture, method, at(message, ["params"]) ?? "{}")
+    } else if method == "Network.requestWillBeSent" || method == "Network.responseReceived"
+        || method == "Network.loadingFailed" || method == "Network.loadingFinished" {
+        capture_network(mut browser.capture, method, at(message, ["params"]) ?? "{}")
+    }
+}
+
+priv fn wait_for_reply(mut browser: Browser, id: u64) -> Result<str, str> needs { std.sys.Clock } {
+    loop {
+        let message = next_message(mut browser)?
+        // Responses start with their id; events start with their method.
+        if message.starts_with("{\"id\":") {
+            if get_u64(message, ["id"]) != .Some(id) { continue }
+            return .Ok(move message)
+        }
+        handle_event(mut browser, message)
+    }
+}
+
+priv fn wait_for(mut browser: Browser, id: u64) -> Result<str, str> needs { std.sys.Clock } {
+    let reply = wait_for_reply(mut browser, id)?
+    if get_str(reply, ["error", "message"]) is .Some(error) { return .Err(error.clone()) }
+    .Ok(at(reply, ["result"]) ?? "{}")
+}
+
+priv fn enable_capture(mut browser: Browser) -> Result<(), str> needs { std.sys.Clock } {
+    if browser.capture.enabled { return .Ok(()) }
+    browser.capture = new_capture()
+    browser.capture.enabled = true
+    for domain in ["Runtime", "Log", "Network"] {
+        let reply: Result<str, str> = match send_message(mut browser, "$domain.enable", "{}", browser.tab.clone()) {
+            .Ok(id) => wait_for_reply(mut browser, id)
+            .Err(error) => .Err(error.clone())
+        }
+        let reply = match move reply {
+            .Ok(message) => move message
+            .Err(error) => {
+                browser.capture.enabled = false
+                return .Err(move error)
+            }
+        }
+        if get_str(reply, ["error", "message"]) is .Some(error) {
+            let lower = std.text.ascii_lower_str(error.clone())
+            if at(reply, ["error", "code"]) == .Some("-32601") || lower.contains("wasn't found") || lower.contains("not supported") {
+                browser.capture.unsupported.push(domain.clone())
+            } else {
+                browser.capture.enabled = false
+                return .Err(error.clone())
+            }
+        }
+    }
+    .Ok(())
+}
+
+// Waits for all pipelined command ids, draining every response before returning an error.
+priv fn wait_for_all(mut browser: Browser, ids: [u64]) -> Result<Vec<str>, str> needs { std.sys.Clock } {
+    let results: Vec<Option<str>> = Vec.filled(ids.len(), .None)
+    let remaining = ids.len()
+    let first_err: Option<str> = .None
+    while remaining > 0u64 {
+        let message = next_message(mut browser)?
+        if message.starts_with("{\"id\":") {
+            let .Some(got) = get_u64(message, ["id"]) else { continue }
+            for i in 0..ids.len() {
+                if ids[i] == got && results[i] is .None {
+                    if get_str(message, ["error", "message"]) is .Some(error) {
+                        if first_err is .None { first_err = .Some(error.clone()) }
+                        results[i] = .Some("")
+                    } else {
+                        results[i] = .Some(at(message, ["result"]) ?? "{}")
+                    }
+                    remaining = remaining - 1u64
+                    break
+                }
+            }
+            continue
+        }
+        handle_event(mut browser, message)
+    }
+    if first_err is .Some(error) { return .Err(error.clone()) }
+    let out: Vec<str> = Vec.new()
+    for item in results { out.push((item ?? "{}").clone()) }
+    .Ok(move out)
+}
+
+// The raw `result` of one command.
+priv fn call(mut browser: Browser, method: str, params: str) -> Result<str, str> needs { std.sys.Clock } {
+    call_to(mut browser, "", method, params)
+}
+
+priv fn call_to(mut browser: Browser, session_id: str, method: str, params: str) -> Result<str, str> needs { std.sys.Clock } {
+    let session = if session_id == "" { browser.tab.clone() } else { session_id.clone() }
+    let id = send_message(mut browser, method, params, session)?
+    wait_for(mut browser, id)
+}
+
+// A `Runtime` result, failing with the page's exception.
+priv fn evaluated(mut browser: Browser, session_id: str, method: str, params: str) -> Result<str, str> needs { std.sys.Clock } {
+    let response = call_to(mut browser, session_id, method, params)?
+    if at(response, ["exceptionDetails"]) is .Some(details) {
+        return .Err(get_str(details, ["exception", "description"]) ?? get_str(details, ["text"]) ?? "Script failed")
+    }
+    .Ok(at(response, ["result"]) ?? "{}")
+}
+
+priv fn evaluate(mut browser: Browser, expression: str) -> Result<str, str> needs { std.sys.Clock } {
+    let source = q(expression)
+    evaluated(mut browser, "", "Runtime.evaluate", "{\"expression\":$source,\"awaitPromise\":true}")
+}
+
+priv struct RemoteObject { id: str, session_id: str }
+
+// Calls a function on a remote object with JSON arguments, returning the result by value.
+priv fn call_on(mut browser: Browser, object: RemoteObject, function: str, arguments: str) -> Result<str, str>
+    needs { std.sys.Clock }
+{
+    let id = q(object.id)
+    let source = q(function)
+    evaluated(mut browser, object.session_id, "Runtime.callFunctionOn",
+        "{\"objectId\":$id,\"functionDeclaration\":$source,\"arguments\":[$arguments],\"returnByValue\":true,\"awaitPromise\":true}")
+}
+
+priv fn release(mut browser: Browser, object: RemoteObject) needs { std.sys.Clock } {
+    let id = q(object.id)
+    let _ = call_to(mut browser, object.session_id, "Runtime.releaseObject", "{\"objectId\":$id}")
+}
+
+// Chrome holds localStorage writes for up to 5 seconds and can quit without saving them. Saving one site's writes saves
+// every site's, so once the pages are closed this makes a write of its own and has Chrome save that.
+priv fn save_pages(mut browser: Browser) -> Result<(), str> needs { std.sys.Clock } {
+    let _ = send_message(mut browser, "Target.setDiscoverTargets", "{\"discover\":true}", "")?
+    let listed = send_message(mut browser, "Target.getTargets", "{}", "")?
+    let targets = wait_for(mut browser, listed)?
+    let pages: Set<str> = Set.new()
+    for target in elements(at(targets, ["targetInfos"]) ?? "[]") {
+        if get_str(target, ["type"]) == .Some("page") { let _ = pages.insert(get_str(target, ["targetId"]) ?? "") }
+    }
+    if pages.len() == 0u64 { return .Ok(()) }
+    let created = send_message(mut browser, "Target.createTarget", "{\"url\":\"about:blank\"}", "")?
+    let blank = q(get_str(wait_for(mut browser, created)?, ["targetId"]) ?? "")
+    let attaching = send_message(mut browser, "Target.attachToTarget", "{\"targetId\":$blank,\"flatten\":true}", "")?
+    let session = get_str(wait_for(mut browser, attaching)?, ["sessionId"]) ?? ""
+    for target in elements(at(targets, ["targetInfos"]) ?? "[]") {
+        if get_str(target, ["type"]) != .Some("page") { continue }
+        let id = q(get_str(target, ["targetId"]) ?? "")
+        let _ = send_message(mut browser, "Target.closeTarget", "{\"targetId\":$id}", "")?
+    }
+    while pages.len() > 0u64 {
+        let message = next_message(mut browser)?
+        if get_str(message, ["method"]) == .Some("Target.targetDestroyed") {
+            let _ = pages.remove(get_str(message, ["params", "targetId"]) ?? "")
+        }
+    }
+    // Chrome keeps its own pages out of the browsing history.
+    let opened = send_message(mut browser, "Page.navigate", "{\"url\":\"chrome://terms/\"}", session)?
+    let _ = wait_for(mut browser, opened)?
+    let written = send_message(mut browser, "Runtime.evaluate",
+        "{\"expression\":\"localStorage.setItem('saved', '')\"}", session)?
+    let _ = wait_for(mut browser, written)?
+    // Clearing the site saves at once, but the first command can overtake the write. The last one clears a site with no
+    // data, which Chrome answers only after the save.
+    for origin in ["chrome://terms", "chrome://terms", "https://bloodwright.invalid"] {
+        let cleared = send_message(mut browser, "Storage.clearDataForOrigin",
+            "{\"origin\":\"$origin\",\"storageTypes\":\"local_storage\"}", session)?
+        let _ = wait_for(mut browser, cleared)?
+    }
+    .Ok(())
+}
+
+priv fn shutdown_profile(mut browser: Browser) needs { std.sys.Clock } {
+    if !browser.persistent { return }
+    browser.deadline = std.sys.Clock.now() + 4000000000u64
+    let _ = save_pages(mut browser)
+    browser.deadline = 0u64
+    if send_message(mut browser, "Browser.close", "{}", "") is .Ok(_) {
+        let _ = try std.sys.IoChild.wait_within(mut browser.chrome, 4000000000u64)
+    }
+}
+
+priv fn close_browser(move browser: Browser) needs { std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    shutdown_profile(mut browser)
+    let Browser { chrome, profile, persistent, .. } = browser
+    std.sys.IoChild.abort(move chrome)
+    if !persistent { let _ = try std.sys.Fs.remove_tree(profile) }
+}
+
+test "native network capture updates, evicts, and clears requests" {
+    let capture = new_capture()
+    for i in 0..1002u64 {
+        capture_network(mut capture, "Network.requestWillBeSent", "{\"requestId\":\"$i\",\"request\":{\"url\":\"https://example.test/$i\",\"method\":\"GET\"}}")
+    }
+    capture_network(mut capture, "Network.responseReceived", "{\"requestId\":\"0\",\"response\":{\"status\":400}}")
+    capture_network(mut capture, "Network.responseReceived", "{\"requestId\":\"1001\",\"response\":{\"status\":200},\"type\":\"Fetch\"}")
+    capture_network(mut capture, "Network.loadingFinished", "{\"requestId\":\"1001\"}")
+    capture_network(mut capture, "Network.loadingFailed", "{\"requestId\":\"1000\",\"errorText\":\"failed\"}")
+    let report = capture_report(mut capture, false, true)
+    let requests = elements(at(report, ["requests"]) ?? "[]")
+    assert requests.len() == 1000u64
+    assert get_str(requests[0u64], ["url"]) == .Some("https://example.test/2")
+    assert at(requests[998u64], ["status"]) is .None
+    assert get_str(requests[998u64], ["failure"]) == .Some("failed")
+    assert at(requests[999u64], ["status"]) == .Some("200")
+    assert get_str(requests[999u64], ["type"]) == .Some("Fetch")
+    assert capture_report(mut capture, false, false) == "{\"session\":\"default\",\"requests\":[],\"unsupported\":[]}"
+}
+
+test "native snapshots format and diff like snapshot.js" {
+    let nodes = [
+        parse_node(r#"{"nodeId":"1","role":{"value":"RootWebArea"},"name":{"value":"T"},"childIds":["2"]}"#),
+        parse_node(r#"{"nodeId":"2","parentId":"1","role":{"value":"button"},"name":{"value":"Go \"now\""},"backendDOMNodeId":9,"childIds":["3"]}"#),
+        parse_node(r#"{"nodeId":"3","parentId":"2","role":{"value":"StaticText"},"name":{"value":"Go \"now\""}}"#),
+    ]
+    let tree = format_tree(nodes, false)
+    assert std.text.join(tree.lines.clone(), "\n") == "- RootWebArea \"T\"\n  - button \"Go \\\"now\\\"\" [ref=e1]"
+    assert tree.total == 2u64
+    assert diff_lines(["a", "b", "c"], ["a", "x", "c"]).text == "- b\n+ x"
+    assert diff_lines(["a"], ["a"]).text == "(no changes)"
+}
+
+test "native tool arguments are checked" {
+    assert validate("browser_open", r#"{"url":"about:blank"}"#).is_ok()
+    assert validate("browser_open", "{}").is_err()
+    assert validate("browser_click", r#"{"target":1}"#).is_err()
+    assert validate("browser_close", r#"{"extra":true}"#).is_err()
+    assert validate("browser_press", "{}").is_err()
+}

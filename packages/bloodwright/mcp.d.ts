@@ -5,6 +5,7 @@ export interface McpDefaults {
   defaultEngine?: OpenOptions['engine'];
   defaultHeadless?: boolean;
   defaultCdpUrl?: string;
+  defaultProfile?: string;
   defaultSession?: string;
   defaultTimeout?: number;
 }
@@ -14,6 +15,8 @@ export interface McpOptions {
   defaults?: McpDefaults;
   input?: Readable;
   output?: Writable;
+  /** Launch the default browser at startup so the first `browser_open` does not wait for it. */
+  warm?: boolean;
 }
 
 export interface McpServer {

@@ -160,7 +160,7 @@ for (const playwright of [true, false]) {
     const url = await serve(t);
     const directory = await mkdtemp(join(tmpdir(), 'bloodwright-devtools-'));
     const hook = join(directory, 'no-playwright.mjs');
-    // Hides the optional peer so the daemon takes its direct CDP path.
+    // Hides the optional peer, which the default direct CDP path must not need.
     await writeFile(hook, `import { createRequire, syncBuiltinESMExports } from 'node:module';
       import module from 'node:module';
       const create = createRequire;
@@ -177,6 +177,8 @@ for (const playwright of [true, false]) {
       syncBuiltinESMExports();`);
     const daemonDir = join(directory, 'daemon');
     const env = { ...process.env };
+    if (playwright) env.BLOODWRIGHT_DRIVER = 'playwright';
+    else delete env.BLOODWRIGHT_DRIVER;
     if (!playwright) env.NODE_OPTIONS = '--import ' + JSON.stringify(new URL('file://' + hook).href);
     const run = async (...args) => (await exec(process.execPath, [cli, ...args, '--daemon-dir', daemonDir], { env })).stdout;
     const json = async (...args) => JSON.parse(await run(...args, '--json'));
@@ -187,10 +189,11 @@ for (const playwright of [true, false]) {
 
     await run('open', url + '/', '--capture', '--engine', 'chromium');
     await eventually(async () => (await json('network')).requests.find(request => request.url === url + '/api' && request.status));
-    // Only the Playwright path understands text selectors, which shows which path the daemon took.
-    const textClick = run('click', 'text=Faint text');
-    if (playwright) await textClick;
-    else await assert.rejects(textClick, /selector|querySelectorAll/i);
+    await run('click', 'text=Faint text');
+    // Only the Playwright path understands chained selectors, which shows which path the daemon took.
+    const chained = run('click', 'text=Faint text >> nth=0');
+    if (playwright) await chained;
+    else await assert.rejects(chained, /timed out|Timed out/);
     assert.match(await run('console'), /\[log\] hello 42/);
     assert.match(await run('network'), /set-cookie: secret=s3; HttpOnly/);
     assert.match(await run('cookies'), /secret=s3; .*HttpOnly/);
@@ -201,6 +204,10 @@ for (const playwright of [true, false]) {
     await run('tab', 'new', url + '/second');
     assert.match(await run('console'), /second page/);
     await run('tab', 'switch', '0');
+    await run('resize', '390', '844');
+    await run('color-scheme', 'dark');
+    assert.equal(await run('eval', 'innerWidth + "," + matchMedia("(prefers-color-scheme: dark)").matches'), '390,true\n');
+    await assert.rejects(run('resize', 'wide', '844'), /width must be an integer/);
     const trace = join(directory, 'trace.json');
     await run('trace', 'stop', trace);
     assert.ok(JSON.parse(await readFile(trace, 'utf8')).traceEvents);

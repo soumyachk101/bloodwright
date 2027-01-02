@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
-import { pipeTransport, webSocketTransport } from './cdp-transport.js';
-import { launchBrowser, launchBrowserPipe, operationTimeout } from './launcher.js';
+import { setTimeout as delay } from 'node:timers/promises';
+import { openRawWebSocketTransport, pipeTransport, webSocketTransport } from './cdp-transport.js';
+import { launchBrowser, launchBrowserPipe, operationTimeout, timeoutSignal } from './launcher.js';
 
 const maxDiscoveryBytes = 65_536;
 
@@ -40,13 +41,14 @@ async function discoveryPayload(body) {
   }
 }
 
-async function discoverWebSocket(input, timeout, signal) {
+async function discoverWebSocket(input, timeout, signal, headers) {
   const url = endpointUrl(input);
   if (url.protocol === 'ws:' || url.protocol === 'wss:') return url;
   url.pathname = url.pathname.replace(/\/$/, '') + '/json/version';
   const response = await fetch(url, {
     redirect: 'error',
-    signal: timeout ? AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]) : signal,
+    headers,
+    signal: timeout ? AbortSignal.any([timeoutSignal(timeout), ...(signal ? [signal] : [])]) : signal,
   }).catch(() => {
     signal?.throwIfAborted();
     throw new Error('CDP HTTP discovery failed');
@@ -69,10 +71,10 @@ async function discoverWebSocket(input, timeout, signal) {
   return ws;
 }
 
-async function openWebSocket(url, timeout, signal) {
+async function openWebSocket(url, timeout, signal, headers) {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(url);
+    const socket = headers ? new WebSocket(url, { headers }) : new WebSocket(url);
     const timer = timeout ? setTimeout(() => fail('CDP WebSocket connection timed out'), timeout) : undefined;
     function cleanup() {
       clearTimeout(timer);
@@ -111,6 +113,7 @@ export class CDPClient extends EventEmitter {
   #pending = new Map();
   #id = 0;
   #finished = false;
+  #closing;
   #local;
 
   constructor(transport, timeout, local) {
@@ -126,6 +129,12 @@ export class CDPClient extends EventEmitter {
     return this.#local?.pid;
   }
 
+  /** The Playwright server that carries the messages. It attaches to every page too, and lets new ones run when it is done. */
+  get server() { return this.#transport.server; }
+
+  /** The browser's process, when this client launched it. */
+  get process() { return this.#local?.child; }
+
   #finish(reason) {
     if (this.#finished) return;
     this.#finished = true;
@@ -134,8 +143,10 @@ export class CDPClient extends EventEmitter {
       reject(new Error(reason));
     }
     this.#pending.clear();
-    this.#transport.close();
-    if (this.#local) void this.#local.close().catch(() => {});
+    if (!this.#closing) {
+      this.#transport.close();
+      if (this.#local) void this.#local.close().catch(() => {});
+    }
     this.emit('disconnect');
   }
 
@@ -162,11 +173,22 @@ export class CDPClient extends EventEmitter {
         pending.resolve(message.result ?? {});
       }
     } else if (typeof message.method === 'string') {
+      if (message.method === 'Target.detachedFromTarget') this.#rejectSession(message.params?.sessionId);
       this.emit('event', message);
     }
   }
 
-  async send(method, params = {}, sessionId) {
+  /** Chrome does not answer the commands that a closed page still had to run. */
+  #rejectSession(sessionId) {
+    for (const [id, pending] of this.#pending) {
+      if (!sessionId || pending.sessionId !== sessionId) continue;
+      this.#pending.delete(id);
+      clearTimeout(pending.timer);
+      pending.reject(new Error('CDP session closed: Target page, context or browser has been closed'));
+    }
+  }
+
+  async send(method, params = {}, sessionId, onDispatch) {
     if (this.#finished || !this.#transport.isOpen()) throw new Error('CDP client is closed');
     const id = ++this.#id;
     const payload = JSON.stringify({ id, method, params, sessionId });
@@ -175,8 +197,9 @@ export class CDPClient extends EventEmitter {
         this.#pending.delete(id);
         reject(new Error('CDP command timed out: ' + method));
       }, this.#timeout) : undefined;
-      this.#pending.set(id, { resolve, reject, timer });
+      this.#pending.set(id, { resolve, reject, timer, sessionId });
       try {
+        onDispatch?.();
         this.#transport.send(payload);
       } catch (error) {
         this.#pending.delete(id);
@@ -186,19 +209,143 @@ export class CDPClient extends EventEmitter {
     });
   }
 
+  sendBatch(commands, { settled = false } = {}) {
+    const combine = list => (settled ? Promise.allSettled(list) : Promise.all(list));
+    if (!commands.length) return Promise.resolve([]);
+    if (commands.length === 1 || Object.hasOwn(this, 'send') || typeof this.#transport.sendBatch !== 'function') {
+      return combine(commands.map(([method, params = {}, sessionId]) => this.send(method, params, sessionId)));
+    }
+    if (this.#finished || !this.#transport.isOpen()) {
+      const err = new Error('CDP client is closed');
+      return settled ? Promise.resolve(commands.map(() => ({ status: 'rejected', reason: err }))) : Promise.reject(err);
+    }
+    const count = commands.length;
+    const payloads = new Array(count);
+    const ids = new Array(count);
+    const baseId = this.#id;
+    try {
+      for (let i = 0; i < count; i++) {
+        const [method, params = {}, sessionId] = commands[i];
+        const id = baseId + i + 1;
+        ids[i] = id;
+        payloads[i] = JSON.stringify({ id, method, params, sessionId });
+      }
+    } catch (error) {
+      return settled ? Promise.resolve(commands.map(() => ({ status: 'rejected', reason: error }))) : Promise.reject(error);
+    }
+    this.#id = baseId + count;
+    const promises = new Array(count);
+    const entries = new Array(count);
+    for (let i = 0; i < count; i++) {
+      const [method, , sessionId] = commands[i];
+      const id = ids[i];
+      promises[i] = new Promise((resolve, reject) => {
+        const timer = this.#timeout ? setTimeout(() => {
+          this.#pending.delete(id);
+          reject(new Error('CDP command timed out: ' + method));
+        }, this.#timeout) : undefined;
+        const entry = { resolve, reject, timer, sessionId };
+        entries[i] = entry;
+        this.#pending.set(id, entry);
+      });
+    }
+    try {
+      this.#transport.sendBatch(payloads);
+    } catch (error) {
+      for (let i = 0; i < count; i++) {
+        this.#pending.delete(ids[i]);
+        clearTimeout(entries[i].timer);
+        entries[i].reject(error);
+      }
+    }
+    return combine(promises);
+  }
+
+  // Chrome holds localStorage writes for up to 5 seconds and can quit without saving them. Saving one site's writes
+  // saves every site's, so once the pages are closed this makes a write of its own and has Chrome save that.
+  async #savePages() {
+    await this.send('Target.setDiscoverTargets', { discover: true });
+    const pages = new Set((await this.send('Target.getTargets')).targetInfos
+      .filter(({ type }) => type === 'page').map(({ targetId }) => targetId));
+    if (!pages.size) return;
+    let forget;
+    const closed = new Promise(resolve => {
+      forget = targetId => { if (pages.delete(targetId) && !pages.size) resolve(); };
+    });
+    // A headed browser quits with its last page, and storage commands need one.
+    const { targetId } = await this.send('Target.createTarget', { url: 'about:blank', background: true });
+    const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true });
+    this.on('event', ({ method, params }) => { if (method === 'Target.targetDestroyed') forget(params.targetId); });
+    await Promise.all([...pages].map(id => this.send('Target.closeTarget', { targetId: id }).catch(() => forget(id))));
+    await closed;
+    // Chrome keeps its own pages out of the browsing history.
+    await this.send('Page.navigate', { url: 'chrome://terms/' }, sessionId);
+    await this.send('Runtime.evaluate', { expression: 'localStorage.setItem("saved", "")' }, sessionId);
+    // Clearing the site saves at once, but the first command can overtake the write. The last one clears a site with no
+    // data, which Chrome answers only after the save.
+    for (const origin of ['chrome://terms', 'chrome://terms', 'https://bloodwright.invalid']) {
+      await this.send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' }, sessionId);
+    }
+  }
+
   async close() {
+    if (this.#closing) return this.#closing;
+    if (this.#local?.persistentProfile && !this.#finished) {
+      this.#closing = Promise.resolve().then(async () => {
+        const limit = new AbortController();
+        const ended = () => limit.abort();
+        this.once('disconnect', ended);
+        await Promise.race([
+          this.#savePages().catch(() => {}),
+          delay(4000, undefined, { signal: limit.signal }).catch(() => {}),
+        ]);
+        this.off('disconnect', ended);
+        limit.abort();
+        const requested = this.send('Browser.close').catch(() => {});
+        try {
+          await this.#local.close(true);
+        } finally {
+          this.#finish('CDP client is closed');
+          this.#transport.close();
+          await requested;
+        }
+      });
+      return this.#closing;
+    }
     this.#finish('CDP client is closed');
     await this.#local?.close();
   }
 }
 
-async function connect(endpoint, timeout, local, signal) {
-  const url = await discoverWebSocket(endpoint, timeout, signal);
-  const socket = await openWebSocket(url, timeout, signal);
-  return new CDPClient(socket, timeout, local);
+async function connect(endpoint, timeout, local, signal, headers, adapt) {
+  const url = await discoverWebSocket(endpoint, timeout, signal, headers);
+  const transport = url.protocol === 'ws:'
+    ? await openRawWebSocketTransport(url, timeout, signal, headers)
+    : webSocketTransport(await openWebSocket(url, timeout, signal, headers));
+  if (!adapt) return new CDPClient(transport, timeout, local);
+  const abort = () => transport.close();
+  signal?.addEventListener('abort', abort, { once: true });
+  try {
+    return new CDPClient(await adapt(transport), timeout, local);
+  } catch (error) {
+    transport.close();
+    throw error;
+  } finally {
+    signal?.removeEventListener('abort', abort);
+  }
 }
 
-async function launchPipe(options, timeout, signal) {
+async function launchWebSocket(options, timeout, signal) {
+  const local = await launchBrowser(options, signal);
+  try {
+    return await connect(local.endpoint, timeout, local, signal);
+  } catch (error) {
+    await local.close();
+    throw error;
+  }
+}
+
+async function launchPipe(options, timeout, signal, fallbackToWebSocket = false) {
   const local = await launchBrowserPipe(options, signal);
   const client = new CDPClient(pipeTransport(local.pipeIn, local.pipeOut), timeout, local);
   const abort = () => { void client.close().catch(() => {}); };
@@ -210,6 +357,9 @@ async function launchPipe(options, timeout, signal) {
   } catch (error) {
     await client.close();
     signal?.throwIfAborted();
+    if (fallbackToWebSocket && local.engine === 'blood' && /^CDP pipe (?:closed|failed)$/.test(error.message)) {
+      return launchWebSocket(options, timeout, signal);
+    }
     throw new Error('Browser exited before its DevTools pipe was ready or did not respond: ' + error.message, { cause: error });
   } finally {
     signal?.removeEventListener('abort', abort);
@@ -222,15 +372,13 @@ export async function connectDirect(endpoint, { timeout } = {}) {
 
 export async function launchDirect(options = {}, signal) {
   const timeout = operationTimeout(options.timeout);
-  if (options.cdpUrl !== undefined) return connect(options.cdpUrl, timeout, undefined, signal);
+  if (options.profile !== undefined) {
+    if (typeof options.profile !== 'string' || !options.profile) throw new TypeError('Profile must be a non-empty directory path');
+    if (options.cdpUrl !== undefined) throw new Error('Profile requires a locally launched browser; omit cdpUrl');
+  }
+  if (options.cdpUrl !== undefined) return connect(options.cdpUrl, timeout, undefined, signal, options.headers, options.adaptTransport);
   if (options.transport === 'pipe' || (options.transport !== 'websocket' && process.platform !== 'win32')) {
-    return launchPipe(options, timeout, signal);
+    return launchPipe(options, timeout, signal, options.transport === undefined);
   }
-  const local = await launchBrowser(options, signal);
-  try {
-    return await connect(local.endpoint, timeout, local, signal);
-  } catch (error) {
-    await local.close();
-    throw error;
-  }
+  return launchWebSocket(options, timeout, signal);
 }

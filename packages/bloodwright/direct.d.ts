@@ -9,6 +9,8 @@ export interface LaunchOptions extends ConnectOptions {
   engine?: 'auto' | 'blood' | 'chromium';
   executablePath?: string;
   cdpUrl?: string;
+  /** Persistent user data directory for a locally launched browser. */
+  profile?: string;
   /** Local CDP transport; defaults to pipe on POSIX and WebSocket on Windows. Ignored with `cdpUrl`. */
   transport?: 'pipe' | 'websocket';
   headless?: boolean;

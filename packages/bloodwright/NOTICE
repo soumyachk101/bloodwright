@@ -1,0 +1,30 @@
+Bloodwright
+
+playwright-selectors.js, runner-git-info.js, runner-loader.js, runner-transform.js, runner-tsconfig.js and the files in reporters contain modified parts of Playwright (https://github.com/microsoft/playwright),
+available under the Apache 2.0 license in LICENSE. Playwright's notice:
+
+    Playwright
+    Copyright (c) Microsoft Corporation
+
+    This software contains code derived from the Puppeteer project (https://github.com/puppeteer/puppeteer),
+    available under the Apache 2.0 license (https://github.com/puppeteer/puppeteer/blob/master/LICENSE).
+
+runner-png.js adapts pixel comparison from pixelmatch (https://github.com/mapbox/pixelmatch):
+
+    ISC License
+
+    Copyright (c) 2019, Mapbox
+
+    Permission to use, copy, modify, and/or distribute this software for any purpose
+    with or without fee is hereby granted, provided that the above copyright notice
+    and this permission notice appear in all copies.
+
+    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+    REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+    FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+    INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+    OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+    TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+    THIS SOFTWARE.
+
+babel-bundle.cjs contains Babel (https://github.com/babel/babel) and the packages it uses. Their licences are at the top of that file.

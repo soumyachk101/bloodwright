@@ -1,0 +1,350 @@
+namespace bloodwright
+
+// A thin client for the Node daemon. It serves the common commands itself and hands
+// everything else, including starting the daemon, to packages/bloodwright/cli.js with
+// the same arguments. Output and requests must match cli.js.
+
+@derive(std.Json)
+priv struct Failure { priv message: str }
+
+@derive(std.Json)
+priv struct ActionStatus { priv status: str, priv retrySafe: bool }
+
+@derive(std.Json)
+priv struct Reply { priv id: str, priv error: Option<Failure>, priv outcome: Option<ActionStatus> }
+
+@derive(std.Json)
+priv struct Outcome {
+    priv session: Option<str>,
+    priv url: Option<str>,
+    priv text: Option<str>,
+    priv closed: Option<bool>,
+}
+
+@derive(std.Json)
+priv struct Success { priv result: Option<Outcome> }
+
+priv struct Request {
+    priv verb: str,
+    priv params: str,
+    priv timeout: u64,
+}
+
+priv fn quote(value: str) -> str { std.json.encode(value) }
+
+priv fn member(name: str, value: str) -> str {
+    let encoded = quote(value)
+    "\"$name\":$encoded"
+}
+
+// `None` leaves the command line to cli.js.
+priv fn request(args: Vec<str>) -> Option<Request> {
+    let words: Vec<str> = Vec.new()
+    let session: Option<str> = .None
+    let diff = false
+    let force = false
+    let i = 0u64
+    while i < args.len() {
+        let arg = args[i].clone()
+        if arg == "--session" || arg == "-s" {
+            if i + 1u64 >= args.len() || std.text.starts_with(args[i + 1u64], "-") { return .None }
+            session = .Some(args[i + 1u64].clone())
+            i = i + 2u64
+            continue
+        }
+        if arg == "--diff" || arg == "-d" {
+            diff = true
+        } else if arg == "--force" {
+            force = true
+        } else if std.text.starts_with(arg, "-") {
+            return .None
+        } else {
+            words.push(move arg)
+        }
+        i = i + 1u64
+    }
+    if words.len() == 0u64 { return .None }
+    let verb = words[0u64].clone()
+    let count = words.len() - 1u64
+    if diff && verb != "snapshot" { return .None }
+    if force && verb != "click" { return .None }
+    let first = if count >= 1u64 { words[1u64].clone() } else { "" }
+    let second = if count >= 2u64 { words[2u64].clone() } else { "" }
+    let params = ""
+    let timed = true
+    if verb == "open" && count == 1u64 {
+        params = member("url", first)
+    } else if (verb == "click" || verb == "hover") && count == 1u64 {
+        params = member("target", first)
+        if force { params = "$params,\"force\":true" }
+    } else if (verb == "fill" || verb == "select") && count == 2u64 {
+        let target = member("target", first)
+        let value = member("value", second)
+        params = "$target,$value"
+    } else if verb == "type" && count == 2u64 {
+        let target = member("target", first)
+        let text = member("text", second)
+        params = "$target,$text"
+    } else if verb == "press" && count == 1u64 {
+        params = member("key", first)
+        timed = false
+    } else if verb == "press" && count == 2u64 {
+        let target = member("target", first)
+        let key = member("key", second)
+        params = "$target,$key"
+    } else if verb == "text" && count <= 1u64 {
+        if count == 1u64 { params = member("target", first) }
+    } else if (verb == "back" || verb == "forward" || verb == "reload") && count == 0u64 {
+        params = ""
+    } else if verb == "eval" && count == 1u64 {
+        params = member("expression", first)
+        timed = false
+    } else if verb == "snapshot" && count == 0u64 {
+        if diff { params = "\"diff\":true" }
+        timed = false
+    } else if verb == "close" && count == 0u64 {
+        timed = false
+    } else {
+        return .None
+    }
+    if session is .Some(name) {
+        let field = member("session", name)
+        params = if params == "" { field } else { "$params,$field" }
+    }
+    if timed {
+        params = if params == "" { "\"timeout\":30000" } else { "$params,\"timeout\":30000" }
+    }
+    .Some(Request { verb: move verb, params: move params, timeout: if timed { 31_000u64 } else { 30_000u64 } })
+}
+
+priv fn payload(request: Request) -> str {
+    let method = quote(request.verb)
+    let params = request.params.clone()
+    let timeout = request.timeout
+    "{\"id\":\"1\",\"method\":$method,\"params\":{$params},\"timeout\":$timeout}\n"
+}
+
+// The text cli.js prints for a daemon reply, or the daemon's error message.
+priv fn render(verb: str, reply: str) -> Result<str, str> {
+    let .Ok(head) = try std.json.decode<Reply>(reply) else { return .Err("Invalid daemon response") }
+    if head.id != "1" { return .Err("Mismatched daemon response") }
+    if head.error is .Some(failure) {
+        let message = failure.message.clone()
+        let end = std.text.find(message, "\n") ?? message.len
+        let line = message[0..end].clone()
+        if head.outcome is .Some(outcome) {
+            let status = outcome.status.clone()
+            let retry = if outcome.retrySafe { "retry-safe" } else { "do-not-retry" }
+            return .Err("$line [$status, $retry]")
+        }
+        return .Err(move line)
+    }
+    if verb == "eval" {
+        // Printed from the raw reply so numbers and key order stay as the daemon wrote them.
+        let prefix = "{\"id\":\"1\",\"result\":{\"value\":"
+        if !std.text.starts_with(reply, prefix) { return .Ok("null") }
+        let raw = reply[prefix.len..(reply.len - 2u64)].clone()
+        if !std.text.starts_with(raw, "\"") { return .Ok(move raw) }
+        let .Ok(value) = try std.json.decode<str>(raw) else { return .Err("Invalid daemon response") }
+        return .Ok(move value)
+    }
+    let .Ok(success) = try std.json.decode<Success>(reply) else { return .Ok("ok") }
+    let .Some(outcome) = success.result else { return .Ok("ok") }
+    if verb == "snapshot" || verb == "text" {
+        return .Ok(outcome.text.clone() ?? "")
+    }
+    if verb == "close" {
+        let session = outcome.session.clone() ?? "default"
+        return .Ok(if outcome.closed ?? false { "Closed $session" } else { "$session: closed" })
+    }
+    .Ok(outcome.url.clone() ?? "ok")
+}
+
+priv fn lost_reply(verb: str, message: str) -> str {
+    if action_arguments(verb) is .Some(_) {
+        return "$message [uncertain, do-not-retry]"
+    }
+    message.clone()
+}
+
+priv fn env_or(name: str, fallback: str) -> str needs { std.sys.Env } {
+    let value = std.sys.Env.var(name) ?? ""
+    if value == "" { fallback.clone() } else { move value }
+}
+
+priv fn socket_path() -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var("BLOODWRIGHT_DAEMON_DIR") is .Some(dir) {
+        if dir == "" { return .None }
+        return .Some("$dir/daemon.sock")
+    }
+    let .Some(uid) = std.os.current_euid() else { return .None }
+    let temp = env_or("TMPDIR", env_or("TMP", env_or("TEMP", "/tmp")))
+    let base = env_or("XDG_RUNTIME_DIR", temp)
+    .Some("$base/bloodwright-$uid/daemon.sock")
+}
+
+// `None` means nothing was sent, so cli.js can safely run the command.
+priv fn send(request: Request) -> Option<Result<str, str>>
+    needs { std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Poll }
+{
+    let .Some(path) = socket_path() else { return .None }
+    let .Ok(socket) = try std.sys.Unix.connect(path) else { return .None }
+    defer std.sys.Net.close_quiet(move socket)
+    // Only talk to a daemon run by this user, whoever owns the directory.
+    let .Ok(peer) = try std.sys.Unix.peer(socket) else { return .None }
+    if std.os.current_euid() != .Some(std.os.UnixPeer.uid(peer)) { return .None }
+    .Some(exchange(socket, request))
+}
+
+priv fn exchange(socket: std.os.Fd, request: Request) -> Result<str, str>
+    needs { std.sys.Net, std.sys.Poll }
+{
+    let lost = lost_reply(request.verb, "Daemon disconnected before responding")
+    let line = payload(request)
+    let .Ok(_) = try std.sys.Net.send(socket, std.bytes.of_str(line).view_of()) else { return .Err(lost.clone()) }
+    let .Ok(_) = try std.sys.Net.set_nonblocking(socket, true) else { return .Err(lost.clone()) }
+    let bytes = std.bytes.Bytes.new()
+    let .Ok(poller) = try std.sys.Poll.open() else { return .Err(lost.clone()) }
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    let readable = std.sys.Interest.of(.Readable)
+    let .Ok(_) = try std.sys.Poll.register_fd(mut poller, std.os.Fd.borrow(socket), std.sys.Token { raw: 0u64 }, readable) else {
+        return .Err(lost.clone())
+    }
+    let events: Vec<std.sys.PollEvent> = Vec.new()
+    let scanned = 0u64
+    loop {
+        let read = try std.sys.Net.recv_upto(socket, mut bytes, 65536u64)
+        match read {
+            .Ok(n) => {
+                if n == 0u64 { return .Err(lost.clone()) }
+                while scanned < bytes.len() {
+                    if bytes.view_of()[scanned] == 10u8 {
+                        let .Ok(text) = try std.bytes.to_str(bytes.view_of()[0..scanned]) else {
+                            return .Err(lost_reply(request.verb, "Invalid daemon response"))
+                        }
+                        return render(request.verb, text)
+                    }
+                    scanned = scanned + 1u64
+                }
+            }
+            .Err(std.sys.IoError { kind: .WouldBlock, .. }) => {
+                let wait: Option<u64> = .Some(request.timeout * 1000000u64)
+                let .Ok(ready) = try std.sys.Poll.wait(mut poller, mut events, wait) else { return .Err(lost.clone()) }
+                if ready == 0u64 {
+                    let verb = request.verb.clone()
+                    return .Err(lost_reply(verb, "Daemon request timed out: $verb"))
+                }
+            }
+            .Err(_) => return .Err(lost.clone())
+        }
+    }
+}
+
+priv fn executable_path() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    if std.os.target() is .Linux {
+        if (try std.sys.Fs.read_link("/proc/self/exe")) is .Ok(path) { return .Some(path.clone()) }
+    }
+    let .Some(bytes) = std.sys.Env.arg0_bytes() else { return .None }
+    let .Ok(name) = try std.bytes.to_str(bytes.view_of()) else { return .None }
+    let .Some(path) = std.sys.which(name, .BinaryOnly) else { return .None }
+    if (try std.sys.Fs.resolve(path)) is .Ok(real) { .Some(real.clone()) } else { .None }
+}
+
+priv fn node_cli() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.Env.var("BLOODWRIGHT_NODE_CLI") is .Some(path) {
+        return .Some(move path)
+    }
+    // A build in driver/ or driver/build/ finds the checkout it came from.
+    let .Some(exe) = executable_path() else { return .None }
+    let dir = std.path.parent(exe) ?? ""
+    for relative in ["../packages/bloodwright/cli.js", "../../packages/bloodwright/cli.js"] {
+        let path = "$dir/$relative"
+        if std.sys.Fs.exists(path) ?? false { return .Some(move path) }
+    }
+    .None
+}
+
+priv fn delegate() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let .Some(cli) = node_cli() else {
+        std.sys.Stdio.eprintln("bloodwright: cannot find cli.js; set BLOODWRIGHT_NODE_CLI")
+        return 1
+    }
+    let argv: Vec<std.bytes.Bytes> = Vec.new()
+    argv.push(std.bytes.Bytes.from_vec(std.bytes.of_str("node")))
+    argv.push(std.bytes.Bytes.from_vec(std.bytes.of_str(cli)))
+    let i = 0u64
+    while std.sys.Env.arg_bytes(i) is .Some(arg) {
+        argv.push(move arg)
+        i = i + 1u64
+    }
+    let options = std.sys.SpawnOptions {
+        stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true
+    }
+    match (try std.sys.run_raw_inherit(std.sys.RawCommand.new(move argv), options)) {
+        .Ok(.Code { code }) => code
+        .Ok(.Signal { number }) => 128u8 + number
+        .Ok(.Unknown) => 1
+        .Err(_) => {
+            std.sys.Stdio.eprintln("bloodwright: could not run node")
+            1
+        }
+    }
+}
+
+priv fn client(args: Vec<str>) -> u8
+    needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Clock, std.sys.Poll }
+{
+    let .Some(command) = request(args) else { return delegate() }
+    let .Some(outcome) = send(command) else { return delegate() }
+    match outcome {
+        .Ok(text) => print_line(text)
+        .Err(message) => {
+            std.sys.Stdio.eprintln("bloodwright: $message")
+            1
+        }
+    }
+}
+
+priv fn words(args: [str]) -> Vec<str> {
+    let list: Vec<str> = Vec.new()
+    for arg in args { list.push(arg.clone()) }
+    list
+}
+
+priv fn sent(args: [str]) -> str {
+    match request(words(args)) {
+        .Some(command) => payload(command)
+        .None => ""
+    }
+}
+
+test "commands the client serves build the request cli.js would send" {
+    assert sent(["click", "#go", "-s", "a"]) == "{\"id\":\"1\",\"method\":\"click\",\"params\":{\"target\":\"#go\",\"session\":\"a\",\"timeout\":30000},\"timeout\":31000}\n"
+    assert sent(["click", "#go", "--force"]) == "{\"id\":\"1\",\"method\":\"click\",\"params\":{\"target\":\"#go\",\"force\":true,\"timeout\":30000},\"timeout\":31000}\n"
+    assert sent(["eval", "\"q\""]) == "{\"id\":\"1\",\"method\":\"eval\",\"params\":{\"expression\":\"\\\"q\\\"\"},\"timeout\":30000}\n"
+    assert sent(["snapshot", "--diff"]) == "{\"id\":\"1\",\"method\":\"snapshot\",\"params\":{\"diff\":true},\"timeout\":30000}\n"
+}
+
+test "other command lines are left to cli.js" {
+    assert sent(["click"]) == ""
+    assert sent(["click", "a", "b"]) == ""
+    assert sent(["click", "a", "--snap"]) == ""
+    assert sent(["click", "a", "--diff"]) == ""
+    assert sent(["open", "about:blank", "--profile", "sign-in"]) == ""
+    assert sent(["daemon", "stop"]) == ""
+    assert sent(["mcp"]) == ""
+    assert sent(["--help", "open"]) == ""
+    assert sent(["eval", "1", "-s"]) == ""
+}
+
+test "daemon replies print as cli.js prints them" {
+    assert render("eval", "{\"id\":\"1\",\"result\":{\"value\":\"a\\nb\"}}") == .Ok("a\nb")
+    assert render("eval", "{\"id\":\"1\",\"result\":{\"value\":{\"b\":1.5,\"a\":[]}}}") == .Ok("{\"b\":1.5,\"a\":[]}")
+    assert render("eval", "{\"id\":\"1\",\"result\":{}}") == .Ok("null")
+    assert render("snapshot", "{\"id\":\"1\",\"result\":{\"text\":\"- button\",\"url\":\"u\"}}") == .Ok("- button")
+    assert render("click", "{\"id\":\"1\",\"result\":{\"session\":\"default\",\"url\":\"u\"}}") == .Ok("u")
+    assert render("click", "{\"id\":\"1\",\"result\":null}") == .Ok("ok")
+    assert render("select", "{\"id\":\"1\",\"result\":[\"Pro\"]}") == .Ok("ok")
+    assert render("close", "{\"id\":\"1\",\"result\":{\"session\":\"a\",\"closed\":true}}") == .Ok("Closed a")
+    assert render("click", "{\"id\":\"1\",\"error\":{\"message\":\"no\\nstack\"}}") == .Err("no")
+}

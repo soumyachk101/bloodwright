@@ -1,11 +1,12 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import manifest from './package.json' with { type: 'json' };
-import { SessionManager } from './session.js';
+import { actionError, colorSchemes, isAction, maxViewportSide, SessionManager } from './session.js';
 
-const protocolVersions = ['2024-11-05', '2025-03-26'];
+const protocolVersions = ['2024-11-05', '2025-03-26', '2025-11-25'];
 const maxLineBytes = 1_048_576;
-const maxBatchSize = 32;
+const maxBatchRequests = 32;
+const maxBatchSteps = 64;
 const maxInFlight = 16;
 const string = { type: 'string', maxLength: 65_536 };
 const url = { ...string, maxLength: 8_192 };
@@ -13,8 +14,9 @@ const path = { ...string, maxLength: 4_096 };
 const boolean = { type: 'boolean' };
 const index = { type: 'integer', minimum: 0, description: 'Zero-based tab index.' };
 const timeout = { type: 'integer', minimum: 0, maximum: 2_147_483_647, description: 'Milliseconds; 0 disables the timeout.' };
-const selector = { ...string, maxLength: 8_192, description: 'A snapshot ref such as @e1, or a Playwright selector.' };
+const selector = { ...string, maxLength: 8_192, description: 'A snapshot ref such as @e1, a CSS selector, or text=...' };
 const positiveInteger = { type: 'integer', minimum: 1 };
+const viewportSide = { ...positiveInteger, maximum: maxViewportSide };
 const snapshotOptions = {
   interactive: { ...boolean, description: 'Show only interactive elements.' },
   maxNodes: { ...positiveInteger, description: 'Maximum snapshot nodes to display.' },
@@ -35,7 +37,7 @@ function tool(name, method, description, properties = {}, required = []) {
         type: 'object',
         properties: {
           ...properties, ...(actions.includes(method) && fusedOptions),
-          session: { ...string, maxLength: 256, description: 'Named browser session.' },
+          session: { ...string, maxLength: 256 },
         },
         ...(required.length ? { required } : {}),
         additionalProperties: false,
@@ -49,13 +51,17 @@ const tools = [
     url,
     engine: { ...string, enum: ['auto', 'blood', 'chromium'] },
     executablePath: path, cdpUrl: url, headless: boolean, lowMemory: boolean, timeout, blockMedia: boolean,
+    profile: { ...path, description: 'Persistent browser profile directory for cookies and SSO sessions.' },
     maxTabs: positiveInteger,
   }, ['url']),
   tool('snapshot', 'snapshot', 'Read an ARIA snapshot. Use refs such as @e1 in later actions.', {
     diff: { ...boolean, description: 'Return only changes since the last snapshot of this tab.' },
     ...snapshotOptions,
   }),
-  tool('click', 'click', 'Click an element.', { target: selector }, ['target']),
+  tool('click', 'click', 'Click an element.', {
+    target: selector,
+    force: { type: 'boolean', description: 'Bypass actionability and click-blocker checks.' },
+  }, ['target']),
   tool('fill', 'fill', 'Replace the value of an input.', { target: selector, value: string }, ['target', 'value']),
   tool('type', 'type', 'Type text into an element one key at a time.', { target: selector, text: string }, ['target', 'text']),
   tool('press', 'press', 'Press a key in a target or in the active page.', { key: string, target: selector }, ['key']),
@@ -64,6 +70,12 @@ const tools = [
   tool('text', 'text', 'Read visible text from an element or the page.', { target: selector }),
   tool('eval', 'eval', 'Evaluate a JavaScript expression in the active page.', { expression: string }, ['expression']),
   tool('screenshot', 'screenshot', 'Capture the active page as a PNG or save it to a path.', { path, fullPage: boolean }),
+  tool('resize', 'resize', 'Set the viewport size in CSS pixels for every tab in the session.', {
+    width: viewportSide, height: viewportSide,
+  }, ['width', 'height']),
+  tool('emulate_media', 'emulateMedia', 'Emulate a light or dark color scheme for every tab in the session.', {
+    colorScheme: { type: 'string', enum: colorSchemes },
+  }, ['colorScheme']),
   tool('tabs', 'tabs', 'List tabs in a browser session.'),
   tool('new_tab', 'newTab', 'Open and activate a new tab.', { url }),
   tool('switch_tab', 'switchTab', 'Activate a tab by its zero-based index.', { index }, ['index']),
@@ -75,6 +87,10 @@ const tools = [
     target: { anyOf: [selector, { type: 'integer', minimum: 0, maximum: 2_147_483_647 }] }, timeout,
   }, ['target']),
   tool('close', 'close', 'Close a browser session and all of its tabs.'),
+  tool('run_trace_start', 'runTraceStart', 'Start a local JSON run trace.', {
+    path, redact: { ...boolean, default: true }, includeInputValues: { ...boolean, default: false },
+  }, ['path']),
+  tool('run_trace_stop', 'runTraceStop', 'Finalize the run trace and return its path and summary.'),
 ];
 const stepSchemas = tools.filter(({ method }) => actions.includes(method) || method === 'wait')
   .map(({ method, definition: { inputSchema } }) => {
@@ -85,10 +101,40 @@ const stepSchemas = tools.filter(({ method }) => actions.includes(method) || met
     };
   });
 tools.push(tool('batch', 'batch', 'Run ordered actions in one browser session and optionally return a final snapshot.', {
-  steps: { type: 'array', maxItems: maxBatchSize, items: { anyOf: stepSchemas } },
+  steps: { type: 'array', maxItems: maxBatchSteps, items: { anyOf: stepSchemas } },
   stopOnError: { ...boolean, description: 'Stop at the first failed action (default: true).' },
   ...fusedOptions,
 }, ['steps']));
+// What tools/list sends. Calls are still checked against the full schemas above.
+function advertised({ definition }) {
+  const { properties } = definition.inputSchema;
+  const brief = Object.fromEntries(Object.entries(properties).map(([key, value]) => {
+    if (definition.name !== 'browser_snapshot' && Object.hasOwn(fusedOptions, key)) {
+      const { description, ...rest } = value;
+      return [key, rest];
+    }
+    return [key, value];
+  }));
+  if (definition.name === 'browser_batch') {
+    const stepProperties = Object.assign({}, ...stepSchemas.map(schema => schema.properties));
+    for (const key of Object.keys(fusedOptions)) delete stepProperties[key];
+    brief.steps = {
+      type: 'array', maxItems: maxBatchSteps,
+      items: {
+        type: 'object',
+        description: 'action plus the arguments of the matching browser_<action> tool.',
+        properties: {
+          ...stepProperties,
+          action: { type: 'string', enum: stepSchemas.flatMap(schema => schema.properties.action.enum) },
+          target: { anyOf: [{ type: 'string' }, { type: 'integer' }] },
+        },
+        required: ['action'],
+      },
+    };
+  }
+  return { ...definition, inputSchema: { ...definition.inputSchema, properties: brief } };
+}
+const advertisedTools = tools.map(advertised);
 const toolsByName = new Map(tools.map(entry => [entry.definition.name, entry]));
 
 function isRecord(value) {
@@ -136,12 +182,12 @@ function canonicalPath(path) {
   }
 }
 
-function screenshotPath(path, root) {
+function outputPath(path, root, kind) {
   const target = resolve(root, path);
   const parts = path.split(process.platform === 'win32' ? /[\\/]/ : '/');
   const validParts = process.platform !== 'win32' || relative(root, target).split(sep)
     .every(part => !/[:<>"|?*]|[. ]$/.test(part) && !/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part));
-  const message = 'Screenshot path must be a file inside the MCP output directory';
+  const message = kind + ' path must be a file inside the MCP output directory';
   if (!path || path.includes('\0') || parts.includes('..') || !validParts || target === root || !inside(root, target)) {
     throw new Error(message);
   }
@@ -188,6 +234,7 @@ function openDefaults(args, defaults) {
     engine: args.engine ?? defaults.defaultEngine,
     headless: args.headless ?? defaults.defaultHeadless,
     cdpUrl: args.cdpUrl ?? defaults.defaultCdpUrl,
+    ...(args.profile === undefined && defaults.defaultProfile !== undefined && { profile: defaults.defaultProfile }),
   };
 }
 
@@ -197,24 +244,29 @@ function validateUrls(args, policy) {
 }
 
 async function callTool(manager, defaults, policy, params) {
+  const entry = toolsByName.get(params?.name);
+  let delegated = false;
   try {
-    const entry = toolsByName.get(params?.name);
     if (!entry) throw new Error('Unknown tool: ' + (typeof params?.name === 'string' ? params.name : '(missing name)'));
     const { method, definition } = entry;
     const args = params.arguments === undefined ? {} : params.arguments;
     validateArguments(args, definition.inputSchema);
     validateUrls(args, policy);
     const options = { session: defaults.defaultSession, timeout: defaults.defaultTimeout, ...args };
-    if (args.path !== undefined) options.path = screenshotPath(args.path, policy.outputDir);
+    if (args.path !== undefined) {
+      options.path = outputPath(args.path, policy.outputDir, method === 'runTraceStart' ? 'Run trace' : 'Screenshot');
+    }
     if (method === 'batch') {
       const { session, ...batch } = options;
       batch.steps = args.steps.map(step => {
         validateUrls(step, policy);
         return step.action === 'open' ? openDefaults(step, defaults) : step;
       });
+      delegated = true;
       const result = await manager.batch(session, batch);
       return { ...textResult(serialize(result)), ...(result.error && { isError: true }) };
     }
+    delegated = true;
     const result = await manager[method](method === 'open' ? openDefaults(options, defaults) : options);
     if (method === 'snapshot' || method === 'text') return textResult(result.text);
     if (method === 'screenshot') {
@@ -223,9 +275,16 @@ async function callTool(manager, defaults, policy, params) {
       }
       return textResult('Saved screenshot to ' + result.path);
     }
+    if (result && typeof result === 'object' && result.outcome) {
+      const { outcome: _outcome, ...payload } = result;
+      return { ...textResult(Object.keys(payload).length ? serialize(payload) : 'OK'), structuredContent: result };
+    }
     return textResult(result === undefined ? 'OK' : serialize(result));
   } catch (error) {
-    return { ...textResult(error instanceof Error ? error.message : String(error)), isError: true };
+    const message = error instanceof Error ? error.message : String(error);
+    const outcome = error?.outcome ?? (isAction(entry?.method) &&
+      actionError(entry.method, params?.arguments, error, { dispatched: delegated }).outcome);
+    return { ...textResult(outcome ? serialize({ error: message, outcome }) : message), isError: true };
   }
 }
 
@@ -254,7 +313,7 @@ function dispatch(request, manager, defaults, policy) {
       result = {};
       break;
     case 'tools/list':
-      result = { tools: tools.map(entry => entry.definition) };
+      result = { tools: advertisedTools };
       break;
     case 'tools/call':
       return callTool(manager, defaults, policy, params).then(result => ({ jsonrpc: '2.0', id, result }));
@@ -265,7 +324,7 @@ function dispatch(request, manager, defaults, policy) {
 }
 
 export function createMcpServer({
-  sessionManager = new SessionManager(), defaults = {}, input = process.stdin, output = process.stdout,
+  sessionManager = new SessionManager(), defaults = {}, input = process.stdin, output = process.stdout, warm = false,
 } = {}) {
   const policy = {
     allowUnsafeUrls: process.env.BLOODWRIGHT_MCP_ALLOW_UNSAFE_URLS === '1',
@@ -335,7 +394,7 @@ export function createMcpServer({
     }
     if (!Array.isArray(request)) return run(request);
     if (!request.length) return rpcError(null, -32600, 'Invalid Request');
-    if (request.length > maxBatchSize) return rpcError(null, -32600, 'Batch exceeds ' + maxBatchSize + ' requests');
+    if (request.length > maxBatchRequests) return rpcError(null, -32600, 'Batch exceeds ' + maxBatchRequests + ' requests');
     const responses = (await Promise.all(request.map(run))).filter(Boolean);
     if (responses.length) return responses;
   }
@@ -379,6 +438,12 @@ export function createMcpServer({
     close();
   }
 
+  if (warm && defaults.defaultProfile === undefined) {
+    sessionManager.warm({
+      engine: defaults.defaultEngine, headless: defaults.defaultHeadless, cdpUrl: defaults.defaultCdpUrl,
+      timeout: defaults.defaultTimeout,
+    });
+  }
   input.on('data', read);
   input.once('end', end);
   input.on('error', fail);

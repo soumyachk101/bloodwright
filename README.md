@@ -1,68 +1,72 @@
-![Bloodwright](docs/assets/banner.png)
+# ![Bloodwright](docs/assets/banner.png)
 
-<p align="center">
-  <strong>Run browser tests and automate over direct CDP.</strong><br>
-  Use Chrome, Chromium, Edge, Brave, Blood Browser, or a remote CDP endpoint.
-</p>
-
-<p align="center">
-  <a href="https://www.npmjs.com/package/bloodwright-core"><img alt="npm: bloodwright-core" src="https://img.shields.io/npm/v/bloodwright-core?label=bloodwright-core"></a>
-  <a href="https://pypi.org/project/bloodwright/"><img alt="PyPI: bloodwright" src="https://img.shields.io/pypi/v/bloodwright?label=bloodwright"></a>
-  <a href="https://pepy.tech/projects/bloodwright"><img alt="PyPI downloads: bloodwright" src="https://img.shields.io/pepy/dt/bloodwright"></a>
-  <a href="https://www.npmjs.com/package/bloodwright-core"><img alt="npm downloads/month: bloodwright-core" src="https://img.shields.io/npm/dm/bloodwright-core"></a>
-  <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
-  <img alt="Node.js 22.4+" src="https://img.shields.io/badge/Node.js-22.4%2B-3c873a">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
-</p>
-
-<p align="center">
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="#python">Python</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#benchmarks">Benchmarks</a> ·
-  <a href="docs/MIGRATION.md">Migration</a> ·
-  <a href="#limitations-and-caveats">Limitations</a> ·
-  <a href="#contribute">Contribute</a>
-</p>
-
-**Stable `0.3.1`.** Bloodwright ships as `bloodwright-core` on npm and `bloodwright` on PyPI. Blood Browser is optional; it uses unaudited TLS, and its workers are not a security sandbox. Use it only with trusted fixtures and no credentials. See the [security policy](SECURITY.md).
+A fast, low-resource Playwright alternative built for AI agents.
 
 ## Quickstart
 
-Install a CDP-compatible browser. With Chrome or Chromium on your PATH, `engine: 'chromium'` (Python: `engine="chromium"`) selects a Chromium-family browser even if Blood Browser is installed.
+`bloodwright-core` pairs with [Blood Browser](https://github.com/context-dot-dev/blood-browser) by default through the optional npm dependency `@context-dot-dev/blood-browser`. If Blood Browser is unavailable, it looks for an installed Chrome or Chromium. Use `--engine chromium` to skip Blood Browser or set `BLOODWRIGHT_BROWSER_PATH` to select a specific executable.
 
-**Run tests** (Node.js 22.4+). Install the package in your project first so `npx` resolves the local binary, not the unrelated npm package named `bloodwright`:
+### Node.js and TypeScript
+
+With Node.js 22.4 or later, install the package in your project:
 
 ```sh
-npm install -D bloodwright-core
-npx bloodwright test ./tests
+npm install bloodwright-core
 ```
 
-The [lightweight runner](packages/bloodwright/README.md#lightweight-runner) runs a subset of Playwright specs without loading Playwright.
+Save as `browser.mjs` and run `node browser.mjs`:
 
-**Use direct CDP in JavaScript or TypeScript.** Install with `npm install bloodwright-core` if you need it as a runtime dependency.
-
-```ts
+```js
 import { launchDirect } from 'bloodwright-core';
 
-const cdp = await launchDirect({ engine: 'chromium' });
+const cdp = await launchDirect();
 try {
-  console.log(await cdp.send('Browser.getVersion'));
+  const { product } = await cdp.send('Browser.getVersion');
+  console.log(product);
 } finally {
   await cdp.close();
 }
 ```
 
-`bloodwright-core/direct` remains an alias. For existing Playwright code, install the optional `playwright` peer and import from `bloodwright-core/compat` ([migration guide](docs/MIGRATION.md)). Without Playwright, the CLI and MCP accept snapshot refs and CSS selectors.
+The package root uses Chrome DevTools Protocol (CDP) directly and does not require Playwright. The optional Playwright API adapter lives at `bloodwright-core/compat`.
+
+### CLI
+
+From the same project, open a page, read its accessibility snapshot, and close the session:
+
+```sh
+npx bloodwright -s demo open 'data:text/html,<h1>Hello from Bloodwright</h1>' --engine chromium
+npx bloodwright -s demo snapshot
+npx bloodwright -s demo close
+```
+
+The session stays open between commands. The [CLI walkthrough](docs/AGENTS.md#cli-walkthrough-observe-act-verify) shows how to use snapshot refs to fill in a reviewer’s name, approve a release, and verify the result.
+
+![Bloodwright fills the Reviewer field with Ada Lovelace, clicks Approve release, and reads “Approved by Ada Lovelace” from Chrome.](docs/assets/demo.gif)
+
+### MCP
+
+Add the stdio server to your MCP client:
+
+```json
+{
+  "mcpServers": {
+    "bloodwright": {
+      "command": "npx",
+      "args": ["-y", "--package=bloodwright-core", "bloodwright", "mcp", "--engine", "chromium"]
+    }
+  }
+}
+```
+
+Call `browser_open` with `{"url":"https://example.com"}`, then `browser_snapshot` and `browser_close`. Keep `--package=bloodwright-core`: the npm package named `bloodwright` is unrelated.
 
 ### Python
 
-For Python 3.10+, install [Bloodwright from PyPI](https://pypi.org/project/bloodwright/):
+With Python 3.10 or later:
 
 ```sh
-pip install bloodwright
-# Or, in a uv project:
-uv add bloodwright
+python -m pip install bloodwright
 ```
 
 ```python
@@ -72,148 +76,38 @@ with launch_direct(engine="chromium") as cdp:
     print(cdp.send("Browser.getVersion")["product"])
 ```
 
-To keep using Playwright in Python, install `bloodwright[playwright]` and see the [Python package guide](python/README.md).
+## Capabilities and docs
 
-## What's new in `0.3.0`
+- **Browser automation:** Launch a local browser or attach to a live CDP endpoint. See the [Node.js API](packages/bloodwright/README.md#use-direct-cdp), [Python SDK](python/README.md), and [tested browser support](docs/BROWSER_SUPPORT.md).
+- **Agent workflows:** Use accessibility snapshots and diffs, act on element refs, batch actions, and record local run traces. See the [agent guide](docs/AGENTS.md) and [action and snapshot options](packages/bloodwright/README.md#act-and-observe-in-one-request).
+- **Playwright projects:** Try `npx bloodwright test ./tests` with [supported specs](packages/bloodwright/README.md#lightweight-runner). To keep the full Playwright Test runner, use [`bloodwright-core/test`](packages/bloodwright/README.md#playwright-test) with `@playwright/test`. For existing JS or Python scripts, see the [migration guide](docs/MIGRATION.md).
+- **Native MCP:** `bloodwright mcp` defaults to the [native Blood driver](driver/README.md) when a compatible binary is available. Prebuilt binaries ship for Linux x64/arm64 (glibc 2.34+) and macOS arm64 (macOS 15+). Without a compatible binary, MCP automatically falls back to Node direct CDP. Pass `--no-native` or set `BLOODWRIGHT_NATIVE=0` to opt out. The driver is separate from Blood Browser; you need neither to use Chrome or Chromium.
 
-- **Direct CDP by default:** The `bloodwright-core` import no longer requires Playwright. Use `bloodwright-core/compat` for the previous adapter exports; existing `bloodwright-core/direct` imports still work.
-- **Windows launches:** Retry when Chromium temporarily locks `DevToolsActivePort` ([#59](https://github.com/raihankhan-rk/bloodwright/issues/59)).
+## Playwright compatibility
 
-## Also in `0.2.1`
+`bloodwright test` runs a subset of Playwright Test. Of 1,010 Playwright `1.66.1` APIs and behaviors checked, it supports 1005, partly supports 1, and lacks 4. At commit `dfdecc9` it passed 512 of the 2,440 Playwright page tests that stock Playwright passes in the same setup.
 
-- **Runner APIs:** Adds `page.emulateMedia`, `setViewportSize`, `addInitScript`, `waitForFunction`, and `mouse`; `keyboard.type` and `insertText`; locator `hover`, `focus`, `evaluate`, and `boundingBox`; more `expect` matchers and `expect.poll`; `test.use({ colorScheme, reducedMotion })`; and the `--grep` and `--durations` options. See the [lightweight runner](packages/bloodwright/README.md#lightweight-runner).
-- **DevTools diagnostics:** `bloodwright-core/devtools` and new CLI commands cover console, network, cookies, performance, accessibility, memory, heap snapshots, and traces over CDP on Chrome and Chromium. Blood Browser support depends on [blood-browser#833](https://github.com/context-dot-dev/blood-browser/issues/833). See [DevTools diagnostics](packages/bloodwright/README.md#devtools-diagnostics).
-- **Runner fixtures:** `bloodwright test` supports `test.extend()` with test- and worker-scoped fixtures and passes `testInfo` to tests, hooks, and fixtures.
-- **Faster runner startup and scheduling:** The browser starts only when a test, hook, or fixture asks for `page`. With several workers and spec files, whole files are assigned to workers.
-- **Runner and launcher reliability:** Clicks wait for the target to stop moving, locator timeouts say why they failed, results print before browser teardown errors, and `SIGINT`/`SIGTERM` shut down browsers and workers.
-- **Browser shutdown on Linux:** Closing Google Chrome no longer stalls until it is force-killed, which could leave it running after an interrupted multi-worker test run.
-- **Key presses in direct CDP:** `DirectPage.press` now sets `KeyboardEvent.code`.
-
-## Also in `0.2.0`
-
-- **Lightweight test runner:** `bloodwright test ./tests --workers 2` runs a subset of Playwright specs over direct CDP without loading Playwright. It supports the `page` fixture, CSS and basic role/text locators, hooks, and `test.use({ viewport, baseURL })`; use `playwright test` with the adapter for configs, projects, and the full API. See the [lightweight runner](packages/bloodwright/README.md#lightweight-runner).
-- **CDP pipe for direct launches:** On Linux and macOS, `launchDirect()` talks to a local browser over a private CDP pipe (fd 3/4) instead of a WebSocket. Pass `{ transport: 'websocket' }` to opt out; Windows, `cdpUrl`, and `connectDirect()` still use WebSocket.
-- **Key presses in direct CDP:** `DirectPage.press` sends correct virtual-key codes for punctuation and non-ASCII characters, and `pressSequentially` types tabs as `Tab`.
-- **Windows daemon:** Claiming and cleaning up the daemon directory retries on `EBUSY`.
-
-## Also in `0.1.0`
-
-`0.1.0` is the first stable release on npm and PyPI. It hardens what the `0.1.0` alphas shipped:
-
-- **Browser lifecycle:** On Linux and macOS, closing a browser that Bloodwright started itself (direct CDP, Blood Browser, or a startup page) stops its whole process group. On both, the CLI daemon removes Chromium profiles left by a daemon that crashed or was killed. A CLI command that times out no longer ends its session.
-- **MCP server:** Tool arguments are validated, navigation is limited to HTTP(S) and `about:blank` by default, screenshots stay inside an output directory, and request size, batch size, and concurrency are capped. See [MCP server](docs/AGENTS.md#mcp-server).
-- **Browser environment:** The JS and Python launchers strip inherited environment variables with secret-like names, such as API keys and tokens, before starting a browser.
-- **Windows daemon:** The daemon restricts its runtime directory and token file to your account. See the [security policy](SECURITY.md#local-daemon-and-cdp).
-- **Docs:** [WebDriver BiDi browsers](docs/MIGRATION.md#webdriver-bidi-browsers) through the stock `firefox` export, [bot detection and user agents](docs/MIGRATION.md#bot-detection-and-user-agents), and private and committed memory in the [benchmark harness](#linux-memory-metric-matters).
-
-### Also in alpha.4
-
-- **Playwright is optional in JS/TS:** Direct CDP, the CLI, and MCP run without Playwright. Install `playwright` for the drop-in adapter or `@playwright/test` for the runner adapter.
-- **Shorter ARIA snapshots:** CLI and MCP snapshots omit text that repeats its parent's accessible name.
-- **Local Chromium uses Playwright's pipe:** The JS and Python Playwright adapters launch local Chromium-family browsers through Playwright's pipe for most managed launches, while Blood Browser and remote CDP connections still use WebSockets. See the [migration guide](docs/MIGRATION.md).
-
-### Also in alpha.3
-
-- **Lower memory on Chrome and Chromium:** Managed launches disable the back/forward cache and the preloaded omnibox popup in low-memory mode. On Linux they also run the network service in the browser process. See the [benchmarks](#benchmarks) and [launch options](docs/MIGRATION.md#swap-the-import).
-- **Opt-in audio and video:** On managed Chrome/Chromium launches, set `autoplay: true` (Python: `autoplay=True`) to allow media to play without a user gesture. Set `muteAudio: true` (Python: `mute_audio=True`) to silence output without stopping playback. Both are off by default. See [audio and video](docs/MIGRATION.md#audio-and-video) for examples.
-
-### Also in alpha.2
-
-- **Playwright Test:** Swap your import to [`bloodwright-core/test`](packages/bloodwright/README.md#playwright-test) to keep the `@playwright/test` runner and use Bloodwright's Chromium fixture. Firefox and WebKit stay on stock Playwright.
-- **JS/TS launch options:** Managed launches now support [`slowMo`, `channel`, `chromiumSandbox`, `ignoreDefaultArgs`, `proxy`, and `downloadsPath`](packages/bloodwright/README.md#launch-options).
-- **Stateful CLI and MCP:** A local daemon keeps named sessions across CLI invocations. Use `bloodwright snapshot --diff` or set `diff: true` on the stdio MCP server's snapshot tool to return only ARIA changes since the previous snapshot of that tab. See the [agent setup guide](docs/AGENTS.md) and [CLI/MCP benchmark](benchmarks/README.md#stateful-cli-and-mcp-comparison).
-- **Context parity ([#17](https://github.com/raihankhan-rk/bloodwright/issues/17)):** Managed launches without a startup page hide the implicit CDP context from `browser.contexts()` in JS/TS and `browser.contexts` in Python, matching stock Playwright. Attaching to an existing browser still exposes its contexts.
-
-## How it works
-
-![Playwright JS/TS, Python sync/async, or direct CDP → Bloodwright launcher or attach → the CDP browser you choose](docs/assets/architecture.png)
-
-**Pair it with Blood Browser.** [Blood Browser](https://github.com/context-dot-dev/blood-browser) is the optional lightweight browser engine; Bloodwright is the browser-agnostic launcher and adapter. In the synthetic [benchmarks](benchmarks/README.md) it used the least memory, but it does not run every app yet: Blood Browser `0.1.12` refuses a page's 1,025th ES module, which breaks large unbundled apps such as Vite dev servers (see [limitations](#where-bloodwright-loses)). You can point the same automation code at Chrome, Chromium, or another CDP browser without switching APIs. Compatibility still depends on what the browser implements in CDP and on the web platform.
-
-**Direct CDP without a driver.** Use `launchDirect` and `connectDirect` from `bloodwright-core` in JS/TS or `launch_direct` and `connect_direct` from `bloodwright` in Python. For Playwright APIs such as locators and assertions, use the optional [compatibility adapter](docs/MIGRATION.md#swap-the-import).
-
-- **Auto-detect:** Omit `engine` to prefer Blood Browser when installed, then fall back to Chrome, Chromium, Edge, or Brave. Set `engine: 'chromium'` when you compare against stock Playwright so both runs use a Chromium-family browser.
-- **Launch a specific binary:** Set `executablePath` / `executable_path`. Local Chromium-family launches use low-memory flags by default.
-- **Attach to a running browser:** Pass `cdpUrl` / `cdp_url` to connect without launching anything.
-- **WebDriver BiDi browsers:** The `firefox` export from `bloodwright-core/compat` is stock Playwright, so it can launch browsers that speak [WebDriver BiDi](https://w3c.github.io/webdriver-bidi/), such as [Hemoglobin](https://github.com/G-man3207/Hemoglobin), with `channel: 'moz-firefox'` and `executablePath`. See [BiDi browsers](docs/MIGRATION.md#webdriver-bidi-browsers).
-
-The [migration guide](docs/MIGRATION.md) also covers Python async, stock Java and .NET clients, and raw CDP without the Playwright driver.
+Some gaps give no error. Read the [coverage report](evals/playwright-api/README.md) before you move a suite. The `bloodwright-core/compat` and `bloodwright-core/test` adapters use your installed Playwright and are not part of these counts.
 
 ## Benchmarks
 
-**With `0.2.0`, the `bloodwright test` runner ran an 80-spec suite with 4 workers in 4.93 s and 723 MiB PSS on Chrome 156: 3.45x faster and 43% less memory than `Thimorrow/bloodwright`, and 3.19x faster and 52% less memory than stock Playwright `1.66.1`.** On the same stock Chrome or Chromium binary, the JS/TS direct CDP path was also faster and used less memory than stock Playwright in all three Linux library workloads. The default Playwright-compatible adapter used **8–17% less memory** across those rows (16–17% on Chrome, 8–12% on Chromium), but it was faster in some workloads and slower in others.
+Six open-source suites, 2 workers, medians of five rounds. Each number is Playwright divided by Bloodwright: above 1 favors Bloodwright, below 1 favors Playwright. "Shell" is `chrome-headless-shell`, which Playwright uses by default for headless Chromium. Bloodwright does not select the shell by itself, so the last column of each group compares Playwright on the shell with Bloodwright on full Chrome. Blood Browser was not measured here.
 
-### Test runner: `bloodwright test` (`0.2.0`)
+| Suite (tests) | Time, both on shell | Time, both on full Chrome | Time, Playwright on shell vs. Bloodwright on full Chrome | Memory, both on shell | Memory, both on full Chrome | Memory, Playwright on shell vs. Bloodwright on full Chrome |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TodoMVC (24) | 1.79× | 2.27× | 1.46× | 1.14× | 1.28× | 1.00× |
+| Mermaid JSON-fold (6) | 1.30× | 1.32× | 1.14× | **0.95×** | 1.02× | **0.91×** |
+| Mermaid full DOM (63) | 1.14× | 1.29× | 1.13× | **0.81×** | **0.80×** | **0.73×** |
+| Astro Alpine (3) | 1.03× | 1.10× | 1.04× | 1.04× | 1.11× | **0.97×** |
+| SvelteKit hash routing (13) | 1.26× | 1.51× | 1.15× | 1.28× | 1.48× | 1.27× |
+| SvelteKit adapter-node (20) | 1.53× | 1.59× | 1.51× | 1.07× | 1.06× | 1.06× |
 
-![bloodwright test 0.2.0: 80 specs with 4 workers in 4.93 s and 723 MiB PSS, vs. 8.56 s / 1,409 MiB for the Bloodwright adapter, 15.74 s / 1,519 MiB for Playwright 1.66.1, and 17.00 s / 1,279 MiB for Thimorrow/bloodwright](docs/assets/benchmarks.png)
+- **Bloodwright uses more memory on the bold results.** On Mermaid full DOM it peaks at 2,465 MiB on full Chrome, against 1,982 MiB for Playwright on full Chrome and 1,802 MiB on the shell.
+- **Speed depends on the suite.** The Astro Alpine difference is within noise.
+- **Reliability:** 1 of 42 Bloodwright runs of SvelteKit hash routing on the shell failed.
 
-Each runner ran the same Playwright specs against the same Chrome for Testing `156.0.8078.47` binary, headless with the sandbox on, with Node `25.9.0` on a 4-CPU Linux x64 VM. Bloodwright ran from the `main` checkout that shipped as `0.2.0` ([#40](https://github.com/raihankhan-rk/bloodwright/pull/40)), against `Thimorrow/bloodwright` at `30c57ba` and Playwright `1.66.1`. Each cell shows the median of five alternating runs: wall time / total process-tree PSS (browser plus Node). All 60 trials passed. The Bloodwright adapter row runs the specs through `@playwright/test` with `bloodwright-core/test`.
+Measured at commit `dfdecc9` (newer than `0.7.1`) against Playwright `1.66.1` on Chrome for Testing `156.0.8078.47`, on one 4-CPU Linux machine. Memory is peak proportional set size (PSS) of the whole process tree. See the [absolute numbers, raw runs, and limits](benchmarks/README.md#playwrights-default-headless-shell-and-full-chrome). The same page has older synthetic-runner and MCP results, measured on full Chrome.
 
-| Workload | `bloodwright test` | Bloodwright adapter | Stock Playwright `1.66.1` | `Thimorrow/bloodwright` |
-| --- | ---: | ---: | ---: | ---: |
-| 6 specs, 1 worker | **756 ms / 248 MiB** | 2,019 ms / 460 MiB | 2,296 ms / 518 MiB | 1,980 ms / 439 MiB |
-| 6 specs, 2 workers | **776 ms / 432 MiB** | 1,642 ms / 659 MiB | 2,106 ms / 767 MiB | 1,874 ms / 732 MiB |
-| 80 specs, 4 workers | **4.93 s / 723 MiB** | 8.56 s / 1,409 MiB | 15.74 s / 1,519 MiB | 17.00 s / 1,279 MiB |
+## Project links
 
-`bloodwright test` supports a subset of Playwright Test (see the [lightweight runner](packages/bloodwright/README.md#lightweight-runner)); suites that need configs or projects still run through the adapter.
-
-### Linux: Chrome 156 and Chromium 161
-
-The [PR #20 results](https://github.com/raihankhan-rk/bloodwright/pull/20) are from the source checkout with the launcher changes shipped in `0.1.0-alpha.3`, before the package version was bumped from `0.1.0-alpha.2`. Each cell shows median elapsed time in ms / browser-plus-Node memory in MiB PSS, from nine runs. PSS apportions shared memory across processes. Memory is steady PSS except where marked as peak.
-
-| Browser | Workload | Stock Playwright `1.66.1` | `bloodwright-core` adapter | `bloodwright-core/direct` |
-| --- | --- | ---: | ---: | ---: |
-| Chrome for Testing `156.0.8078.47` | Blank tab | 409.3 / 308.6 | 412.7 / 260.5 | 176.3 / 203.6 |
-| Chrome for Testing `156.0.8078.47` | SPA navigation | 71.1 / 341.3 | 48.0 / 282.4 | 39.8 / 221.5 |
-| Chrome for Testing `156.0.8078.47` | Computer-use loop | 232.3 / 349.2 | 234.9 / 291.9 | 142.7 / 221.8 |
-| Playwright Chromium `161.0.8219.4` | Blank tab | 400.7 / 408.6 | 396.7 / 360.5 | 165.6 / 301.8 |
-| Playwright Chromium `161.0.8219.4` | SPA navigation (peak PSS) | 42.5 / 424.5 | 56.3 / 389.6 | 37.7 / 323.1 |
-| Playwright Chromium `161.0.8219.4` | Computer-use loop (peak PSS) | 206.3 / 435.5 | 233.8 / 397.4 | 195.0 / 325.9 |
-
-### Linux: memory metric matters
-
-Multi-process Chrome looks much bigger in summed RSS than in PSS, because RSS counts each shared page once per process. The computer-use loop below shows every metric the [harness](benchmarks/README.md) reports, as five-run peak medians in MiB for browser plus Node. It ran from the `0.1.0-alpha.4` source checkout with Playwright `1.66.1`, Chrome for Testing `156.0.8078.47` and Blood Browser `0.1.12` on a 4-CPU, 16 GiB Linux VM.
-
-| Configuration | PSS | RSS | Private | Committed |
-| --- | ---: | ---: | ---: | ---: |
-| Stock Playwright + Chrome | 347.8 | 1,064.2 | 205.0 | 3,160.0 |
-| `bloodwright-core` adapter + Chrome | 284.7 | 809.9 | 160.1 | 2,344.2 |
-| `bloodwright-core/direct` + Chrome | 224.2 | 746.0 | 97.5 | 2,266.2 |
-| `bloodwright-core` adapter + Blood Browser | 136.9 | 183.6 | 104.1 | 293.6 |
-| `bloodwright-core/direct` + Blood Browser | 66.5 | 99.8 | 40.5 | 167.2 |
-
-Against stock Playwright + Chrome, the adapter with Blood Browser used 2.5x less PSS but 5.8x less RSS. Committed is Linux's private writable address space, an analog of Windows commit charge rather than the same counter; Blood Browser's Windows build may allocate differently, so check commit on Windows separately.
-
-### macOS: headless stock browser
-
-A separate headless stock Chrome/Chromium comparison reported wins in **5 of 5 runs** for `bloodwright-core/direct` versus stock Playwright: **1.41 s vs. 1.82 s** and **783 vs. 1,040 MiB RSS** (direct vs. stock). PR #20 does not specify the macOS browser build or package versions. RSS counts shared memory differently from Linux PSS, so don't compare the memory totals across these benchmarks.
-
-These are end-to-end comparisons, not driver-only measurements: Playwright's default launch flags differ from Bloodwright's low-memory defaults. Results depend on the browser build, workload, and host. Benchmarks that pair Bloodwright with Blood Browser change both the browser and the automation setup; they don't predict gains on stock Chrome. See the [benchmark harness](benchmarks/README.md) for workloads and measurement details.
-
-<a id="where-bloodwright-loses"></a>
-
-## Limitations and caveats
-
-The default adapter still uses Playwright's driver. It launches local Chrome and Chromium through Playwright's own pipe transport with Bloodwright's flags, and attaches over CDP for Blood Browser, `cdpUrl`, and startup pages. It is not the direct CDP path, and a memory win does not guarantee a speedup. Stick with stock Playwright if you need its native protocol or don't need Bloodwright's browser selection and launch controls.
-
-- **Launch options:** Managed `chromium.launch` rejects Playwright options it does not handle, such as `firefoxUserPrefs` or `tracesDir`. The Python package does not support `downloads_path` or `proxy`.
-- **Blood Browser compatibility:** Blood Browser `0.1.12` loads at most 1,024 ES modules per page and stops at an import depth of 192. Apps served unbundled, such as a Vite dev server, can exceed that: lazy routes then fail with `Failed to fetch dynamically imported module` and the tests time out. Run such suites on Chrome or Chromium, or against a production build. Its web-platform and CDP coverage is still incomplete; check your suite before you compare timings.
-- **Real test suites:** The adapter keeps Playwright's driver and test runner, so on stock Chromium expect a suite to take about as long as stock Playwright; only the [`bloodwright test` runner](#test-runner-bloodwright-test-020) skips Playwright. On a 4-CPU Linux VM with 2 workers and the same Chromium headless shell `160.0.8195.19`, 32 motion and UI specs from an open-source Vite app took a median of 130.5 s with stock Playwright `1.66.0` and 119.8 s with the adapter over two alternating runs, all passing. Measure your own suite with the [suite benchmark](benchmarks/README.md#real-playwright-test-suites).
-- **Low-memory tradeoffs:** The defaults change browser behavior, including disabling the back/forward cache. Use `lowMemory: false` / `low_memory=False` if your tests depend on behavior changed by those flags.
-- **Media and codecs:** `autoplay` and `muteAudio` / `mute_audio` apply only when Bloodwright launches a Chromium-family browser, not when it attaches to an existing CDP endpoint. Codec availability depends on the browser build. Blood Browser ignores these options; its media playback and codec support depend on the upstream browser.
-- **Agent CLI and MCP server:** The CLI daemon and the stdio MCP server run in their own process. On a short scripted task, that adds startup time and memory compared with calling stock Playwright in-process. The [CLI/MCP benchmark](benchmarks/README.md#stateful-cli-and-mcp-comparison) compares them with other agent tools, such as `@playwright/mcp`. Diff snapshots shrink output only between snapshots of the same page. After a navigation, the next snapshot is a full snapshot with new refs.
-- **Bot detection:** Bloodwright does not hide automation. On Chromium it sends the same `HeadlessChrome` user agent and `navigator.webdriver` value as stock Playwright. Blood Browser's user agent ends in `blood-browser/0.1`, so sites can identify it. See [bot detection and user agents](docs/MIGRATION.md#bot-detection-and-user-agents).
-- **Persistent contexts and other engines:** `launchPersistentContext` (`launch_persistent_context` in Python), Firefox, WebKit, and WebDriver BiDi browsers still use stock Playwright. Bloodwright's launcher, direct client, CLI, and MCP server speak CDP only.
-- **Platforms:** CI runs the JS/TS and Python test suites, the parity eval, and a benchmark smoke test on Linux with Chrome, and the CLI daemon tests on Windows. macOS has no CI job. In Python, a managed browser exits with its launching process only where `bash` is available (Linux and macOS).
-- **Protocol fidelity:** CDP attachment (Blood Browser, `cdpUrl`) is slower on busy pages and has lower fidelity than Playwright's native protocol. Bloodwright does not ship a Playwright-protocol server, and a CDP URL is not a Playwright Test `connect` endpoint.
-- **Direct CDP:** You get protocol commands, not Playwright locators, auto-waiting, or assertions.
-
-See the [compatibility limits](docs/MIGRATION.md#compatibility-limits) and [parity roadmap](docs/ARCHITECTURE.md).
-
-## Contribute
-
-Start with [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md). Bloodwright is licensed under [Apache 2.0](LICENSE).
-
-## Agent Skill and MCP server
-
-Add the Agent Skill with `npx skills add raihankhan-rk/bloodwright --skill bloodwright`. See [using Bloodwright with agents](docs/AGENTS.md) for MCP server setup.
+[Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0 license](LICENSE)

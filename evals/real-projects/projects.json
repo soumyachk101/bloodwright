@@ -1,0 +1,152 @@
+{
+  "projectCount": 10,
+  "independentSuiteCount": 11,
+  "projects": [
+    {
+      "repo": "https://github.com/microsoft/playwright",
+      "commit": "caf60ae7e953a04aca123fe2a356d2b2d7a81c00",
+      "suites": [
+        {
+          "id": "todomvc",
+          "directory": "examples/todomvc",
+          "workingDirectory": "examples/todomvc",
+          "config": "examples/todomvc/playwright.audit.config.mjs",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/mermaid-js/mermaid",
+      "commit": "8816152368322bfe6c617ceeafe4269b9c83e7ee",
+      "suites": [
+        {
+          "id": "mermaid-json-fold",
+          "directory": "e2e/dom",
+          "workingDirectory": ".",
+          "config": "e2e/dom/playwright.audit.config.ts",
+          "requiresChromiumProjectFlag": false,
+          "spec": "e2e/dom/json-fold.spec.ts",
+          "subsetOf": "mermaid-dom"
+        },
+        {
+          "id": "mermaid-dom",
+          "directory": "e2e/dom",
+          "workingDirectory": ".",
+          "config": "e2e/dom/playwright.audit.config.ts",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/withastro/astro",
+      "commit": "28d9f3450e121d9a8656df593c9e5519c06ce93e",
+      "suites": [
+        {
+          "id": "astro-alpine",
+          "directory": "packages/integrations/alpinejs",
+          "workingDirectory": "packages/integrations/alpinejs",
+          "config": "packages/integrations/alpinejs/playwright.audit.config.mjs",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/sveltejs/kit",
+      "commit": "dd672cba7f8cba5b2ae944a06e827ec5ecc180e4",
+      "suites": [
+        {
+          "id": "sveltekit-hash",
+          "directory": "packages/kit/test/apps/hash-based-routing",
+          "workingDirectory": "packages/kit/test/apps/hash-based-routing",
+          "config": "packages/kit/test/apps/hash-based-routing/playwright.audit.config.js",
+          "requiresChromiumProjectFlag": false
+        },
+        {
+          "id": "sveltekit-node",
+          "directory": "packages/adapter-node/test/apps/basic",
+          "workingDirectory": "packages/adapter-node/test/apps/basic",
+          "config": "packages/adapter-node/test/apps/basic/playwright.audit.config.js",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/breathingcyborg/playwright-realworld-app",
+      "commit": "a0f4b7dec6250ea81a479916fa354ef413cb29f9",
+      "suites": [
+        {
+          "id": "realworld-app",
+          "directory": ".",
+          "workingDirectory": ".",
+          "config": "playwright.config.ts",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/vuejs/router",
+      "commit": "71731ea4750d0c1406ee8d5b12d3262902befc77",
+      "suites": [
+        {
+          "id": "vue-router",
+          "directory": "packages/router",
+          "workingDirectory": "packages/router",
+          "config": "packages/router/playwright.config.ts",
+          "requiresChromiumProjectFlag": true
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/solidjs/solid-start",
+      "commit": "5114594b3819fe459558b6af5c1aff5e4647e266",
+      "suites": [
+        {
+          "id": "solid-start",
+          "directory": "apps/tests",
+          "workingDirectory": "apps/tests",
+          "config": "apps/tests/playwright.config.ts",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/analogjs/analog",
+      "commit": "b3a7f835a849aede8025260594c2727331dae599",
+      "suites": [
+        {
+          "id": "analog",
+          "directory": "apps/tailwind-debug-app-e2e",
+          "workingDirectory": "apps/tailwind-debug-app-e2e",
+          "config": "apps/tailwind-debug-app-e2e/playwright.config.ts",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/radix-ui/primitives",
+      "commit": "c86dc05ec93f24ef1a1475d551124abd7335365a",
+      "suites": [
+        {
+          "id": "radix-ui",
+          "directory": ".",
+          "workingDirectory": ".",
+          "config": "playwright.config.ts",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/slidevjs/slidev",
+      "commit": "57995a7fab3b67df632154fa31133a716317d9ee",
+      "suites": [
+        {
+          "id": "slidev",
+          "directory": ".",
+          "workingDirectory": ".",
+          "config": "playwright.config.ts",
+          "requiresChromiumProjectFlag": false
+        }
+      ]
+    }
+  ]
+}

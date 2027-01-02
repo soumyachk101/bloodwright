@@ -21,7 +21,7 @@ npm install -D bloodwright-core
 npx bloodwright test ./tests
 ```
 
-The [lightweight runner](../packages/bloodwright/README.md#lightweight-runner) supports a subset of Playwright Test. For Playwright configs, projects, or unsupported APIs, keep your Playwright setup and use the [adapter](#swap-the-import).
+The [lightweight runner](../packages/bloodwright/README.md#lightweight-runner) supports a subset of Playwright Test: 1005 of 1,010 APIs and behaviors checked, with 1 more partly supported. Some unsupported options are ignored without an error, so check the [coverage report](../evals/playwright-api/README.md) first. For Playwright configs, projects, or unsupported APIs, keep your Playwright setup and use the [adapter](#swap-the-import).
 
 <details>
 <summary>Install from source</summary>
@@ -80,7 +80,7 @@ Java and .NET use the stock bindings: [attach](#attach-over-cdp) or [override th
 | `autoplay` | `true` lets audio and video play without a user gesture. Off by default, as in stock Playwright. Chromium-family launches only. |
 | `muteAudio` / `mute_audio` | `true` silences audio output; media still plays. Chromium-family launches only. |
 
-Managed Chromium-family launches go through Playwright's own launcher and pipe transport, adding Bloodwright's flags. CDP over a WebSocket made module-heavy page loads about 1.5x slower, so only Blood Browser, `cdpUrl`, and launches that open a startup page attach over CDP. Bloodwright always passes Playwright's own automation switches, so pages aren't throttled in the background and headless pages report a mouse-like pointer, as in stock Playwright. Low-memory flags disable background networking, component updates, sync, built-in component extensions, Chromium's field-trial test config, the back/forward cache, and the preloaded omnibox popup. On Linux they also run the network service inside the browser process. Extensions loaded through `args` are unaffected. Your `--enable-features` and `--disable-features` values are merged with the defaults.
+Managed Chromium-family launches go through Playwright's own launcher and pipe transport, adding Bloodwright's flags. Only Blood Browser, `cdpUrl`, and launches that open a startup page attach over CDP. Bloodwright always passes Playwright's own automation switches, so pages aren't throttled in the background and headless pages report a mouse-like pointer, as in stock Playwright. Low-memory flags disable background networking, component updates, sync, built-in component extensions, Chromium's field-trial test config, the back/forward cache, and the preloaded omnibox popup. On Linux they also run the network service inside the browser process. Extensions loaded through `args` are unaffected. Your `--enable-features` and `--disable-features` values are merged with the defaults.
 
 A browser Bloodwright launches uses a temporary profile and stops when closed. A managed Chromium-family browser also exits if the launching process dies (in Python, this requires `bash` on Linux or macOS). As in stock Playwright, a managed Chromium-family browser starts without a window or page unless `args` includes a URL or `--app=`. Raw CDP clients can create a page with `Target.createTarget`.
 
@@ -202,6 +202,6 @@ These launches get no Bloodwright flags, discovery, or `cdpUrl` attach. Playwrig
 ## Compatibility limits
 
 - The managed launcher supports `headless`, `args`, `env`, `timeout`, and the browser selection options above. In JS/TS it also supports `slowMo`, `channel`, `chromiumSandbox`, `ignoreDefaultArgs`, `proxy`, and `downloadsPath` ([details](../packages/bloodwright/README.md#launch-options)). Other Playwright-specific launch options and persistent contexts are not managed by Bloodwright. Playwright's JavaScript Firefox and WebKit exports (and Python binding equivalents) remain stock Playwright, including [WebDriver BiDi browsers](#webdriver-bidi-browsers).
-- CDP attachment (Blood Browser, `cdpUrl`, startup pages) is slower on busy pages and has lower fidelity than Playwright's native protocol. Stock Playwright supplies the locator, waiting, and assertion logic, but results still depend on the chosen browser's behavior and CDP coverage. Live CI exercises Chrome; validate your own flows on other browsers before switching.
+- CDP attachment (Blood Browser, `cdpUrl`, startup pages) has lower fidelity than Playwright's native protocol. Stock Playwright supplies the locator, waiting, and assertion logic, but results still depend on the chosen browser's behavior and CDP coverage. Live CI exercises Chrome; validate your own flows on other browsers before switching.
 - Blood Browser `0.1.12` loads at most 1,024 ES modules per page, so large unbundled apps (such as Vite dev servers) can fail to load lazy routes. Run those suites on Chrome or Chromium.
 - Review the [security limitations](../SECURITY.md) and [parity roadmap](ARCHITECTURE.md).

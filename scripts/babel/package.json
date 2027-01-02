@@ -1,0 +1,18 @@
+{
+  "private": true,
+  "description": "The packages that build.sh bundles into packages/bloodwright/babel-bundle.cjs",
+  "devDependencies": {
+    "@babel/core": "7.29.21",
+    "@babel/plugin-proposal-decorators": "7.29.17",
+    "@babel/plugin-proposal-explicit-resource-management": "7.27.4",
+    "@babel/plugin-syntax-import-attributes": "7.29.17",
+    "@babel/plugin-transform-class-properties": "7.29.17",
+    "@babel/plugin-transform-class-static-block": "7.29.17",
+    "@babel/plugin-transform-modules-commonjs": "7.29.17",
+    "@babel/plugin-transform-private-methods": "7.29.17",
+    "@babel/plugin-transform-react-jsx": "7.29.17",
+    "@babel/plugin-transform-react-jsx-development": "7.29.17",
+    "@babel/preset-typescript": "7.29.17",
+    "esbuild": "0.28.2"
+  }
+}

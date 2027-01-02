@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +19,7 @@ const npmPath = process.env.npm_execpath;
 const npm = (cwd, ...args) => npmPath
   ? exec(process.execPath, [npmPath, ...args], { cwd, timeout: 30_000 })
   : exec('npm', args, { cwd, timeout: 30_000 });
+const isDependency = entry => entry.resolved && !entry.dev && !entry.peer && !entry.optional;
 let root;
 let tarball;
 let without;
@@ -28,10 +29,38 @@ before(async () => {
   const { stdout } = await npm(packageDir, 'pack', '--json', '--ignore-scripts', '--pack-destination', root);
   tarball = join(root, JSON.parse(stdout)[0].filename);
   without = join(root, 'without-playwright');
-  await mkdir(without);
-  await npm(without, 'install', '--offline', '--ignore-scripts', '--no-audit', tarball);
+  await install(without);
 });
 after(async () => { if (root) await rm(root, { recursive: true, force: true }); });
+
+// The npm cache holds tarballs but no registry metadata, so an offline install needs the locked tree.
+async function install(cwd, peers = []) {
+  const peerPaths = peers.map(name => 'node_modules/' + name);
+  const locked = Object.entries(lockfile.packages)
+    .filter(([path, entry]) => isDependency(entry) || peerPaths.includes(path))
+    .map(([path, { dev, peer, optional, ...entry }]) => [path, entry]);
+  const { version, dependencies, bin } = lockfile.packages[''];
+  const manifest = {
+    name: 'consumer',
+    dependencies: {
+      'bloodwright-core': 'file:' + tarball,
+      ...Object.fromEntries(peers.map(name => [name, lockfile.packages['node_modules/' + name].version])),
+    },
+  };
+  await mkdir(cwd);
+  await writeFile(join(cwd, 'package.json'), JSON.stringify(manifest));
+  await writeFile(join(cwd, 'package-lock.json'), JSON.stringify({
+    name: manifest.name,
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      '': manifest,
+      'node_modules/bloodwright-core': { version, resolved: 'file:' + tarball, dependencies, bin },
+      ...Object.fromEntries(locked),
+    },
+  }));
+  await npm(cwd, 'ci', '--offline', '--ignore-scripts', '--no-audit');
+}
 
 function evaluate(cwd, code, env = process.env) {
   return exec(process.execPath, ['--input-type=module', '--eval', code], { cwd, env, timeout: 20_000 });
@@ -105,10 +134,7 @@ test('installs with no Playwright packages and gives adapter install instruction
 
 test('packed adapters retain all named exports with their Playwright peers installed', async () => {
   const withPeers = join(root, 'with-playwright');
-  await mkdir(withPeers);
-  const peers = ['playwright', 'playwright-core', '@playwright/test']
-    .map(name => lockfile.packages['node_modules/' + name].resolved);
-  await npm(withPeers, 'install', '--offline', '--ignore-scripts', '--no-audit', tarball, ...peers);
+  await install(withPeers, ['playwright', 'playwright-core', '@playwright/test']);
   await evaluate(withPeers, `
     import assert from 'node:assert/strict';
     for (const [entry, peer] of [['bloodwright-core/compat', 'playwright'], ['bloodwright-core/test', '@playwright/test']]) {
@@ -161,7 +187,7 @@ test('packed CLI opens, acts on refs and CSS, navigates, and closes without Play
     overlay.onclick = () => { document.querySelector('output').textContent = 'Wrong target'; };
     document.body.append(overlay);
   }})()`);
-  await assert.rejects(run('click', '@' + ref), /another element obscures it/);
+  await assert.rejects(run('click', '@' + ref), /Cannot click target: obscured by div#overlay/);
   assert.equal(await run('text', 'output'), 'Waiting');
   await run('eval', 'document.querySelector("#overlay").remove()');
   await run('click', '@' + ref);

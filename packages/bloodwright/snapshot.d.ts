@@ -3,6 +3,7 @@ export interface AXNode {
   parentId?: string;
   childIds?: string[];
   backendDOMNodeId?: number;
+  sessionId?: string;
   ignored?: boolean;
   role?: { value?: string };
   name?: { value?: string };
@@ -13,6 +14,7 @@ export interface AXNode {
 export interface SnapshotRef {
   ref: string;
   backendDOMNodeId: number;
+  sessionId?: string;
   role: string;
   name: string;
 }

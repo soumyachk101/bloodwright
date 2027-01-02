@@ -1,0 +1,992 @@
+namespace bloodwright
+
+// Builds the accessibility nodes of a plain HTML page from `DOMSnapshot.captureSnapshot`,
+// matching packages/bloodwright/dom-snapshot.js. Returns None for anything whose
+// accessibility mapping is not listed here so the caller falls back to `Accessibility.getFullAXTree`.
+
+@derive(std.Json)
+priv struct RareStrings {
+    index: Vec<u64>,
+    value: Vec<i64>,
+}
+
+@derive(std.Json)
+priv struct RareBools {
+    index: Vec<u64>,
+}
+
+@derive(std.Json)
+priv struct DomNodes {
+    @std.Json(rename: "parentIndex") parent_index: Vec<i64>,
+    @std.Json(rename: "nodeType") node_type: Vec<i64>,
+    @std.Json(rename: "nodeName") node_name: Vec<i64>,
+    @std.Json(rename: "backendNodeId") backend_node_id: Vec<u64>,
+    attributes: Vec<Vec<i64>>,
+    @std.Json(rename: "inputValue") input_value: Option<RareStrings>,
+    @std.Json(rename: "textValue") text_value: Option<RareStrings>,
+    @std.Json(rename: "inputChecked") input_checked: Option<RareBools>,
+    @std.Json(rename: "isClickable") is_clickable: Option<RareBools>,
+    @std.Json(rename: "shadowRootType") shadow_root_type: Option<RareStrings>,
+    @std.Json(rename: "pseudoType") pseudo_type: Option<RareStrings>,
+}
+
+@derive(std.Json)
+priv struct DomLayout {
+    @std.Json(rename: "nodeIndex") node_index: Vec<u64>,
+    styles: Vec<Vec<i64>>,
+    text: Vec<i64>,
+}
+
+@derive(std.Json)
+priv struct DomTextBoxes {
+    @std.Json(rename: "layoutIndex") layout_index: Vec<u64>,
+    start: Vec<u64>,
+    length: Vec<u64>,
+}
+
+@derive(std.Json)
+priv struct DomDocument {
+    title: i64,
+    nodes: DomNodes,
+    layout: DomLayout,
+    @std.Json(rename: "textBoxes") text_boxes: DomTextBoxes,
+}
+
+@derive(std.Json)
+priv struct DomSnapshotData {
+    documents: Vec<DomDocument>,
+    strings: Vec<str>,
+}
+
+priv struct TextBox { start: u64, end: u64 }
+
+priv struct DomElem {
+    index: u64,
+    node_type: i64,
+    parent: Option<u64>,
+    children: Vec<u64>,
+    tag: str,
+    layout: Option<u64>,
+    display: str,
+    skipped: bool,
+    hidden: bool,
+    attrs: Map<str, str>,
+    emitted_id: Option<str>,
+}
+
+priv fn css_space(c: u32) -> bool {
+    c == 32u32 || c == 9u32 || c == 10u32 || c == 13u32
+}
+
+priv fn has_non_css_space(text: str) -> bool {
+    for c in text.chars() {
+        if is_space(c) && !css_space(c) { return true }
+    }
+    false
+}
+
+priv fn collapse_css(text: str) -> str {
+    let out = ""
+    let in_space = false
+    for c in text.chars() {
+        if css_space(c) {
+            if !in_space {
+                out.push(" ")
+                in_space = true
+            }
+        } else {
+            in_space = false
+            std.text.push_char(mut out, c)
+        }
+    }
+    out
+}
+
+priv fn trim_css(text: str) -> str {
+    let collapsed = collapse_css(text)
+    let bytes = std.bytes.of_str(collapsed)
+    let start = if bytes.len() > 0u64 && bytes[0u64] == 32u8 { 1u64 } else { 0u64 }
+    let end = if bytes.len() > start && bytes[bytes.len() - 1u64] == 32u8 { bytes.len() - 1u64 } else { bytes.len() }
+    collapsed[start..end].clone()
+}
+
+priv fn utf16_len(text: str) -> u64 {
+    let n = 0u64
+    for c in text.chars() {
+        n = n + (if c > 65535u32 { 2u64 } else { 1u64 })
+    }
+    n
+}
+
+priv fn leading_css_space_count(text: str) -> u64 {
+    let n = 0u64
+    for c in text.chars() {
+        if !css_space(c) { return n }
+        n = n + 1u64
+    }
+    n
+}
+
+priv fn trailing_css_space_count(text: str) -> u64 {
+    let bytes = std.bytes.of_str(text)
+    let i = bytes.len()
+    let n = 0u64
+    while i > 0u64 {
+        let b = bytes[i - 1u64]
+        if b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8 {
+            n = n + 1u64
+            i = i - 1u64
+        } else {
+            break
+        }
+    }
+    n
+}
+
+priv fn replace_nul_with_space(text: str) -> str {
+    let out = ""
+    for c in text.chars() {
+        if c == 0u32 { out.push(" ") } else { std.text.push_char(mut out, c) }
+    }
+    out
+}
+
+priv fn is_skipped_tag(tag: str) -> bool {
+    tag == "HEAD" || tag == "SCRIPT" || tag == "STYLE" || tag == "TEMPLATE"
+        || tag == "NOSCRIPT" || tag == "TITLE" || tag == "META" || tag == "LINK"
+}
+
+priv fn is_phrasing_tag(tag: str) -> bool {
+    tag == "SPAN" || tag == "B" || tag == "I" || tag == "SMALL"
+}
+
+priv fn is_inline_content_tag(tag: str) -> bool {
+    is_phrasing_tag(tag) || tag == "STRONG" || tag == "EM" || tag == "CODE" || tag == "A"
+}
+
+priv fn display_allowed(tag: str, display: str) -> bool {
+    if tag == "BR" { return true }
+    if tag == "HTML" || tag == "BODY" || tag == "DIV" || tag == "SECTION" || tag == "ARTICLE"
+        || tag == "MAIN" || tag == "NAV" || tag == "HEADER" || tag == "FOOTER" || tag == "FORM"
+        || tag == "P" || tag == "H1" || tag == "H2" || tag == "H3" || tag == "H4" || tag == "H5" || tag == "H6"
+    {
+        return display == "block" || display == "flex" || display == "grid"
+    }
+    if tag == "SPAN" || tag == "B" || tag == "I" || tag == "SMALL" || tag == "LABEL" {
+        return display == "inline" || display == "block"
+    }
+    if tag == "STRONG" || tag == "EM" || tag == "CODE" || tag == "A" {
+        return display == "inline"
+    }
+    if tag == "BUTTON" || tag == "INPUT" || tag == "TEXTAREA" {
+        return display == "inline-block" || display == "block"
+    }
+    if tag == "TABLE" { return display == "table" }
+    if tag == "CAPTION" { return display == "table-caption" }
+    if tag == "THEAD" { return display == "table-header-group" }
+    if tag == "TBODY" { return display == "table-row-group" }
+    if tag == "TFOOT" { return display == "table-footer-group" }
+    if tag == "TR" { return display == "table-row" }
+    if tag == "TH" || tag == "TD" { return display == "table-cell" }
+    false
+}
+
+priv fn tag_known(tag: str) -> bool {
+    tag == "HTML" || tag == "BODY" || tag == "DIV" || tag == "SECTION" || tag == "ARTICLE"
+        || tag == "MAIN" || tag == "NAV" || tag == "HEADER" || tag == "FOOTER" || tag == "FORM"
+        || tag == "P" || tag == "H1" || tag == "H2" || tag == "H3" || tag == "H4" || tag == "H5" || tag == "H6"
+        || tag == "SPAN" || tag == "B" || tag == "I" || tag == "SMALL" || tag == "STRONG"
+        || tag == "EM" || tag == "CODE" || tag == "A" || tag == "LABEL" || tag == "BUTTON"
+        || tag == "INPUT" || tag == "TEXTAREA" || tag == "BR" || tag == "TABLE" || tag == "CAPTION"
+        || tag == "THEAD" || tag == "TBODY" || tag == "TFOOT" || tag == "TR" || tag == "TH" || tag == "TD"
+}
+
+priv fn default_role(tag: str) -> str {
+    match tag {
+        "P" => "paragraph"
+        "H1" | "H2" | "H3" | "H4" | "H5" | "H6" => "heading"
+        "STRONG" => "strong"
+        "EM" => "emphasis"
+        "CODE" => "code"
+        "MAIN" => "main"
+        "ARTICLE" => "article"
+        "NAV" => "navigation"
+        "HEADER" => "banner"
+        "FOOTER" => "contentinfo"
+        "FORM" => "form"
+        "A" => "link"
+        "BUTTON" => "button"
+        "TEXTAREA" => "textbox"
+        "TABLE" => "table"
+        "CAPTION" => "caption"
+        "THEAD" | "TFOOT" => "rowgroup"
+        "TR" => "row"
+        "TD" => "cell"
+        "BR" => "LineBreak"
+        _ => "none"
+    }
+}
+
+priv fn input_role(input_type: str) -> Option<str> {
+    match input_type {
+        "text" | "email" | "tel" | "url" => .Some("textbox")
+        "search" => .Some("searchbox")
+        "checkbox" => .Some("checkbox")
+        "radio" => .Some("radio")
+        "submit" | "button" => .Some("button")
+        _ => .None
+    }
+}
+
+priv fn table_parent_ok(tag: str, parent_tag: str) -> bool {
+    if tag == "CAPTION" || tag == "THEAD" || tag == "TBODY" || tag == "TFOOT" {
+        return parent_tag == "TABLE"
+    }
+    if tag == "TR" {
+        return parent_tag == "THEAD" || parent_tag == "TBODY" || parent_tag == "TFOOT"
+    }
+    if tag == "TH" || tag == "TD" {
+        return parent_tag == "TR"
+    }
+    true
+}
+
+priv fn attr_allowed(tag: str, name: str) -> bool {
+    if name == "id" || name == "class" || name == "style" || name == "hidden" || name.starts_with("data-") {
+        return true
+    }
+    match tag {
+        "A" => name == "href" || name == "rel" || name == "target" || name == "aria-label"
+        "BUTTON" => name == "type" || name == "name" || name == "value" || name == "disabled" || name == "aria-label" || name == "aria-pressed"
+        "INPUT" => name == "type" || name == "name" || name == "value" || name == "placeholder" || name == "checked"
+            || name == "disabled" || name == "required" || name == "readonly" || name == "autocomplete" || name == "autofocus" || name == "aria-label"
+        "TEXTAREA" => name == "name" || name == "placeholder" || name == "disabled" || name == "required"
+            || name == "readonly" || name == "rows" || name == "cols" || name == "autocomplete" || name == "autofocus" || name == "aria-label"
+        "FORM" => name == "action" || name == "method" || name == "novalidate" || name == "name" || name == "autocomplete"
+        "HTML" | "BODY" => name == "lang" || name == "dir"
+        "LABEL" => name == "for"
+        "NAV" => name == "aria-label"
+        "P" | "DIV" => name == "role"
+        _ => false
+    }
+}
+
+priv fn is_inline_or_contents(display: str) -> bool {
+    display == "inline" || display == "contents"
+}
+
+priv fn starts_inline_or_contents(display: str) -> bool {
+    display == "" || display.starts_with("inline") || display.starts_with("contents")
+}
+
+priv fn is_inline_or_ib_or_contents(display: str) -> bool {
+    display == "inline" || display == "inline-block" || display == "contents"
+}
+
+priv fn str_at(strings: [str], index: i64) -> str {
+    if index < 0i64 { return "" }
+    let u = index.to_u64()
+    if u >= strings.len() { return "" }
+    strings[u].clone()
+}
+
+priv fn index_of_u64(list: [u64], target: u64) -> Option<u64> {
+    for i in 0..list.len() {
+        if list[i] == target { return .Some(i) }
+    }
+    .None
+}
+
+priv fn at_edge(elems: [DomElem], boxes: Map<u64, TextBox>, node_idx: u64, forward: bool) -> bool {
+    let current = node_idx
+    loop {
+        let .Some(parent_idx) = elems[current].parent else { return true }
+        let siblings = elems[parent_idx].children.clone()
+        let .Some(pos) = index_of_u64(siblings.clone(), current) else { return true }
+        if forward {
+            let at = pos + 1u64
+            while at < siblings.len() {
+                let sib = siblings[at]
+                if elems[sib].node_type != 8i64 && elems[sib].layout is .Some(sib_layout) {
+                    if elems[sib].node_type == 1i64 {
+                        return elems[sib].tag == "BR" || !starts_inline_or_contents(elems[sib].display)
+                    }
+                    if boxes.lookup(sib_layout) is .Some(_) { return false }
+                }
+                at = at + 1u64
+            }
+        } else {
+            let at = pos
+            while at > 0u64 {
+                at = at - 1u64
+                let sib = siblings[at]
+                if elems[sib].node_type != 8i64 && elems[sib].layout is .Some(sib_layout) {
+                    if elems[sib].node_type == 1i64 {
+                        return elems[sib].tag == "BR" || !starts_inline_or_contents(elems[sib].display)
+                    }
+                    if boxes.lookup(sib_layout) is .Some(_) { return false }
+                }
+            }
+        }
+        if !is_inline_or_contents(elems[parent_idx].display) { return true }
+        current = parent_idx
+    }
+}
+
+priv fn follows_space(elems: [DomElem], strings: [str], layout_text: [i64], boxes: Map<u64, TextBox>, node_idx: u64) -> bool {
+    let current = node_idx
+    let prev: Option<u64> = .None
+    loop {
+        let .Some(parent_idx) = elems[current].parent else { break }
+        let .Some(pos) = index_of_u64(elems[parent_idx].children.clone(), current) else { break }
+        if pos > 0u64 {
+            prev = .Some(elems[parent_idx].children[pos - 1u64])
+            break
+        }
+        if elems[parent_idx].display != "inline" { break }
+        current = parent_idx
+    }
+    while prev is .Some(p) {
+        if elems[p].node_type == 1i64 && elems[p].display == "inline" {
+            let len = elems[p].children.len()
+            if len == 0u64 {
+                prev = .None
+            } else {
+                prev = .Some(elems[p].children[len - 1u64])
+            }
+        } else {
+            break
+        }
+    }
+    let .Some(p) = prev else { return false }
+    if elems[p].node_type != 3i64 { return false }
+    let .Some(p_layout) = elems[p].layout else { return false }
+    if boxes.lookup(p_layout) is .None { return false }
+    let src = str_at(strings, layout_text[p_layout])
+    trailing_css_space_count(src) > 0u64
+}
+
+priv fn rendered_text(
+    elems: [DomElem],
+    strings: [str],
+    layout_styles: [Vec<i64>],
+    layout_text: [i64],
+    boxes: Map<u64, TextBox>,
+    node_idx: u64,
+) -> Option<str> {
+    let .Some(lay) = elems[node_idx].layout else { return .Some("") }
+    let row = layout_styles[lay].clone()
+    if row.len() < 5u64 { return .None }
+    if str_at(strings, row[1u64]) != "visible"
+        || str_at(strings, row[2u64]) != "none"
+        || str_at(strings, row[3u64]) != "collapse"
+        || str_at(strings, row[4u64]) != "none"
+    {
+        return .None
+    }
+    let source = str_at(strings, layout_text[lay])
+    if has_non_css_space(source) { return .None }
+    let lead_n = leading_css_space_count(source)
+    let trail_n = trailing_css_space_count(source)
+    let leading = lead_n > 0u64
+    let trailing = trail_n > 0u64
+    let box_opt = boxes.lookup(lay)
+    let .Some(tbox) = box_opt else {
+        if !(leading || trailing) || at_edge(elems, boxes, node_idx, false)
+            || follows_space(elems, strings, layout_text, boxes, node_idx)
+            || at_edge(elems, boxes, node_idx, true)
+        {
+            return .Some("")
+        }
+        return .None
+    }
+    let value = collapse_css(source)
+    if value == " " { return .Some(move value) }
+    if leading && tbox.start >= lead_n {
+        if !(at_edge(elems, boxes, node_idx, false) || follows_space(elems, strings, layout_text, boxes, node_idx)) {
+            return .None
+        }
+        value = value[1u64..value.len].clone()
+    }
+    let trimmed_end_utf16 = utf16_len(source) - trail_n
+    if trailing && tbox.end <= trimmed_end_utf16 {
+        if !at_edge(elems, boxes, node_idx, true) { return .None }
+        value = value[0u64..(value.len - 1u64)].clone()
+    }
+    .Some(move value)
+}
+
+priv fn content_of(
+    elems: [DomElem],
+    strings: [str],
+    layout_styles: [Vec<i64>],
+    layout_text: [i64],
+    boxes: Map<u64, TextBox>,
+    node_idx: u64,
+    control: Option<u64>,
+) -> Option<str> {
+    let value = ""
+    for child in elems[node_idx].children {
+        if elems[child].hidden || elems[child].node_type == 8i64 { continue }
+        if control == .Some(child) {
+            value.push(" ")
+            continue
+        }
+        let part: Option<str> = if elems[child].node_type == 3i64 {
+            rendered_text(elems, strings, layout_styles, layout_text, boxes, child)
+        } else if elems[child].tag == "BUTTON" && control is .None {
+            if elems[child].attrs.lookup("aria-label") is .Some(_) {
+                .None
+            } else {
+                match content_of(elems, strings, layout_styles, layout_text, boxes, child, .None) {
+                    .Some(inner) => {
+                        let wrapped = ""
+                        std.text.push_char(mut wrapped, std.text.Char(0u32))
+                        wrapped.push(inner)
+                        std.text.push_char(mut wrapped, std.text.Char(0u32))
+                        .Some(move wrapped)
+                    }
+                    .None => .None
+                }
+            }
+        } else if is_inline_content_tag(elems[child].tag)
+            && elems[child].display == "inline"
+            && elems[child].attrs.lookup("aria-label") is .None
+        {
+            content_of(elems, strings, layout_styles, layout_text, boxes, child, control)
+        } else {
+            .None
+        }
+        let .Some(piece) = part else { return .None }
+        value.push(piece)
+    }
+    .Some(move value)
+}
+
+priv fn name_from_content(
+    elems: [DomElem],
+    strings: [str],
+    layout_styles: [Vec<i64>],
+    layout_text: [i64],
+    boxes: Map<u64, TextBox>,
+    node_idx: u64,
+) -> Option<str> {
+    let .Some(value) = content_of(elems, strings, layout_styles, layout_text, boxes, node_idx, .None) else { return .None }
+    if trim_css(value) != "" && (value.starts_with(" ") || value.ends_with(" ")) { return .None }
+    .Some(trim_css(replace_nul_with_space(value)))
+}
+
+priv fn has_visible_text(
+    elems: [DomElem],
+    strings: [str],
+    layout_styles: [Vec<i64>],
+    layout_text: [i64],
+    boxes: Map<u64, TextBox>,
+    node_idx: u64,
+) -> bool {
+    if elems[node_idx].hidden { return false }
+    if elems[node_idx].node_type == 3i64 {
+        let .Some(r) = rendered_text(elems, strings, layout_styles, layout_text, boxes, node_idx) else { return false }
+        return trim_css(r) != ""
+    }
+    if elems[node_idx].tag == "INPUT" || elems[node_idx].tag == "TEXTAREA" { return true }
+    for child in elems[node_idx].children {
+        if has_visible_text(elems, strings, layout_styles, layout_text, boxes, child) { return true }
+    }
+    false
+}
+
+priv fn has_block_child(elems: [DomElem], node_idx: u64) -> bool {
+    for child in elems[node_idx].children {
+        if !elems[child].hidden && elems[child].node_type == 1i64 {
+            if (elems[child].tag != "BR" && !is_inline_or_ib_or_contents(elems[child].display))
+                || has_block_child(elems, child)
+            {
+                return true
+            }
+        }
+    }
+    false
+}
+
+priv fn table_section_rank(tag: str) -> i64 {
+    match tag {
+        "CAPTION" => 0i64
+        "THEAD" => 1i64
+        "TBODY" => 2i64
+        "TFOOT" => 3i64
+        _ => -1i64
+    }
+}
+
+priv fn convert_dom_snapshot(data: DomSnapshotData, focused: Option<u64>, page_focused: bool) -> Option<Vec<Node>> {
+    if data.documents.len() != 1u64 { return .None }
+    let doc = data.documents[0u64].clone()
+    let strings = data.strings
+    let nodes = doc.nodes
+    let layout = doc.layout
+    let text_boxes = doc.text_boxes
+
+    if nodes.shadow_root_type is .Some(sr) && sr.index.len() > 0u64 { return .None }
+    if nodes.pseudo_type is .Some(pt) && pt.index.len() > 0u64 { return .None }
+
+    let input_values: Map<u64, str> = Map.new()
+    if nodes.input_value is .Some(iv) {
+        for i in 0..iv.index.len() {
+            input_values.insert(iv.index[i], str_at(strings, iv.value[i]))
+        }
+    }
+    let text_values: Map<u64, str> = Map.new()
+    if nodes.text_value is .Some(tv) {
+        for i in 0..tv.index.len() {
+            text_values.insert(tv.index[i], str_at(strings, tv.value[i]))
+        }
+    }
+    let checked: Set<u64> = Set.new()
+    if nodes.input_checked is .Some(ic) {
+        for idx in ic.index { let _ = checked.insert(idx) }
+    }
+    let clickable: Set<u64> = Set.new()
+    if nodes.is_clickable is .Some(cl) {
+        for idx in cl.index { let _ = clickable.insert(idx) }
+    }
+    let layout_of: Map<u64, u64> = Map.new()
+    for i in 0..layout.node_index.len() {
+        layout_of.insert(layout.node_index[i], i)
+    }
+    let boxes: Map<u64, TextBox> = Map.new()
+    for i in 0..text_boxes.layout_index.len() {
+        let lay_idx = text_boxes.layout_index[i]
+        let end = text_boxes.start[i] + text_boxes.length[i]
+        if boxes.lookup(lay_idx) is .Some(existing) {
+            boxes.insert(lay_idx, TextBox { start: existing.start, end })
+        } else {
+            boxes.insert(lay_idx, TextBox { start: text_boxes.start[i], end })
+        }
+    }
+
+    let count = nodes.parent_index.len()
+    if count == 0u64 { return .None }
+    let elems: Vec<DomElem> = Vec.new()
+    let by_dom_id: Map<str, u64> = Map.new()
+
+    for i in 0..count {
+        let p_raw = nodes.parent_index[i]
+        let parent: Option<u64> = if p_raw >= 0i64 && p_raw.to_u64() < elems.len() { .Some(p_raw.to_u64()) } else { .None }
+        let ntype = nodes.node_type[i]
+        let tag = str_at(strings, nodes.node_name[i])
+        let lay = layout_of.lookup(i)
+        let parent_skipped = match parent { .Some(p) => elems[p].skipped, .None => false }
+        let parent_hidden = match parent { .Some(p) => elems[p].hidden, .None => false }
+        let is_skipped = parent_skipped || (ntype == 1i64 && is_skipped_tag(tag))
+        let is_hidden = is_skipped || parent_hidden || (lay is .None && ntype == 1i64)
+        if is_hidden && lay is .Some(_) { return .None }
+
+        let attrs: Map<str, str> = Map.new()
+        if ntype == 1i64 {
+            let pairs = nodes.attributes[i].clone()
+            let a = 0u64
+            while a + 1u64 < pairs.len() {
+                let k = str_at(strings, pairs[a])
+                let v = str_at(strings, pairs[a + 1u64])
+                attrs.insert(move k, move v)
+                a = a + 2u64
+            }
+            if attrs.lookup("id") is .Some(dom_id) {
+                if dom_id != "" && by_dom_id.lookup(dom_id.clone()) is .None {
+                    by_dom_id.insert(move dom_id, i)
+                }
+            }
+        }
+
+        let display = ""
+        if !is_hidden && ntype == 1i64 {
+            if !tag_known(tag) { return .None }
+            let .Some(lay_idx) = lay else { return .None }
+            let row = layout.styles[lay_idx].clone()
+            if row.len() < 9u64 { return .None }
+            display = str_at(strings, row[0u64])
+            if !display_allowed(tag, display) { return .None }
+            let visibility = str_at(strings, row[1u64])
+            let content_vis = str_at(strings, row[5u64])
+            let interactivity = str_at(strings, row[6u64])
+            let overflow_y = str_at(strings, row[7u64])
+            let reading_flow = str_at(strings, row[8u64])
+            if visibility != "visible"
+                || (content_vis != "visible" && content_vis != "")
+                || (interactivity != "auto" && interactivity != "")
+            {
+                return .None
+            }
+            if reading_flow != "normal" && reading_flow != "" { return .None }
+            if ((try std.text.find(overflow_y, "auto")) is .Ok(_) || (try std.text.find(overflow_y, "scroll")) is .Ok(_))
+                && ((tag != "HTML" && tag != "BODY" && tag != "DIV" && tag != "SECTION" && tag != "TEXTAREA")
+                    || attrs.lookup("role") is .Some(_))
+            {
+                return .None
+            }
+            let parent_tag = match parent { .Some(p) => elems[p].tag.clone(), .None => "" }
+            if !table_parent_ok(tag, parent_tag) { return .None }
+            if tag == "TABLE" && parent_tag == "P" { return .None }
+
+            let pairs = nodes.attributes[i].clone()
+            let a = 0u64
+            while a + 1u64 < pairs.len() {
+                let aname = str_at(strings, pairs[a])
+                let aval = str_at(strings, pairs[a + 1u64])
+                if !attr_allowed(tag, aname) { return .None }
+                if aname == "aria-label" && (aval == "" || aval != trim_css(aval)) { return .None }
+                if aname == "aria-pressed" && aval != "true" && aval != "false" && aval != "mixed" { return .None }
+                if aname == "role" && aval != "status" && aval != "alert" { return .None }
+                a = a + 2u64
+            }
+        }
+
+        if parent is .Some(p) { elems[p].children.push(i) }
+        elems.push(DomElem {
+            index: i,
+            node_type: ntype,
+            parent,
+            children: Vec.new(),
+            tag: move tag,
+            layout: lay,
+            display: move display,
+            skipped: is_skipped,
+            hidden: is_hidden,
+            attrs: move attrs,
+            emitted_id: .None,
+        })
+    }
+
+    if elems[0u64].node_type != 9i64 { return .None }
+
+    // Labels
+    let labels: Map<u64, str> = Map.new()
+    for i in 0..elems.len() {
+        if elems[i].tag != "LABEL" || elems[i].node_type != 1i64 || elems[i].hidden { continue }
+        let control: Option<u64> = match elems[i].attrs.lookup("for") {
+            .Some(for_id) => by_dom_id.lookup(for_id)
+            .None => {
+                let found: Option<u64> = .None
+                let stack: Vec<u64> = Vec.new()
+                let k = elems[i].children.len()
+                while k > 0u64 {
+                    k = k - 1u64
+                    stack.push(elems[i].children[k])
+                }
+                while stack.len() > 0u64 && found is .None {
+                    let .Ok(c) = try stack.pop() else { break }
+                    let ctag = elems[c].tag.clone()
+                    if ctag == "INPUT" || ctag == "TEXTAREA" || ctag == "BUTTON" {
+                        found = .Some(c)
+                    } else {
+                        let m = elems[c].children.len()
+                        while m > 0u64 {
+                            m = m - 1u64
+                            stack.push(elems[c].children[m])
+                        }
+                    }
+                }
+                found
+            }
+        }
+        let .Some(ctrl) = control else { return .None }
+        if elems[ctrl].hidden || labels.lookup(ctrl) is .Some(_) { return .None }
+        if elems[ctrl].tag != "INPUT" && elems[ctrl].tag != "TEXTAREA" { return .None }
+        let ctype = std.text.ascii_lower_str(elems[ctrl].attrs.lookup("type") ?? "")
+        if ctype == "submit" || ctype == "button" || ctype == "checkbox" || ctype == "radio" { return .None }
+        let .Some(raw_name) = content_of(elems, strings, layout.styles, layout.text, boxes, i, .Some(ctrl)) else { return .None }
+        let clean = trim_css(replace_nul_with_space(raw_name))
+        if clean == "" { return .None }
+        labels.insert(ctrl, move clean)
+    }
+
+    // A control whose only label is hidden still takes its name from it.
+    for i in 0..elems.len() {
+        if elems[i].tag == "LABEL" && elems[i].hidden && !elems[i].skipped {
+            if elems[i].attrs.lookup("for") is .Some(for_id) {
+                if by_dom_id.lookup(for_id) is .Some(ctrl) {
+                    if !elems[ctrl].hidden { return .None }
+                }
+            }
+        }
+    }
+
+    let output: Vec<Node> = Vec.new()
+    let root_states = if page_focused { " [focused]" } else { "" }
+    elems[0u64].emitted_id = .Some("0")
+    output.push(Node {
+        id: "0",
+        parent: "",
+        role: "RootWebArea",
+        name: str_at(strings, doc.title),
+        value: .None,
+        ignored: false,
+        focusable: true,
+        states: move root_states,
+        backend: .Some(nodes.backend_node_id[0u64]),
+        child_ids: Vec.new(),
+        session_id: "",
+    })
+
+    for i in 1..elems.len() {
+        if elems[i].hidden { continue }
+        let ntype = elems[i].node_type
+        if ntype == 3i64 {
+            let .Some(p_idx) = elems[i].parent else { continue }
+            if elems[p_idx].tag == "TEXTAREA" || elems[i].layout is .None { continue }
+            let .Some(value) = rendered_text(elems, strings, layout.styles, layout.text, boxes, i) else { return .None }
+            if value == " " {
+                let sibs: Vec<u64> = Vec.new()
+                for child in elems[p_idx].children {
+                    if elems[child].node_type != 8i64 { sibs.push(child) }
+                }
+                let .Some(pos) = index_of_u64(sibs.clone(), i) else { return .None }
+                if pos == 0u64 || pos + 1u64 >= sibs.len() { return .None }
+                if !has_visible_text(elems, strings, layout.styles, layout.text, boxes, sibs[pos - 1u64])
+                    || !has_visible_text(elems, strings, layout.styles, layout.text, boxes, sibs[pos + 1u64])
+                {
+                    return .None
+                }
+            }
+            if value != "" {
+                let pid = nearest_emitted_parent(elems, i)
+                let id = "$i"
+                elems[i].emitted_id = .Some(id.clone())
+                output.push(Node {
+                    id: move id,
+                    parent: move pid,
+                    role: "StaticText",
+                    name: move value,
+                    value: .None,
+                    ignored: false,
+                    focusable: false,
+                    states: "",
+                    backend: .Some(nodes.backend_node_id[i]),
+                    child_ids: Vec.new(),
+                    session_id: "",
+                })
+            }
+            continue
+        }
+        if ntype != 1i64 { continue }
+
+        let tag = elems[i].tag.clone()
+        let kept = elems[i].attrs.lookup("id") is .Some(_) || clickable.contains(i)
+        if is_phrasing_tag(tag) && elems[i].display == "inline" && !kept { continue }
+
+        let input_type = std.text.ascii_lower_str(elems[i].attrs.lookup("type") ?? "text")
+        let role = elems[i].attrs.lookup("role") ?? default_role(tag)
+        let name = elems[i].attrs.lookup("aria-label") ?? ""
+        let value: Option<str> = .None
+
+        if tag == "TBODY" && kept { role = "rowgroup" }
+        if tag == "INPUT" {
+            let .Some(ir) = input_role(input_type) else { return .None }
+            role = move ir
+            if role == "button" {
+                let val_attr = elems[i].attrs.lookup("value")
+                if val_attr == .Some("") { return .None }
+                if name == "" {
+                    name = val_attr ?? (if input_type == "submit" { "Submit" } else { "" })
+                }
+            } else if role == "textbox" || role == "searchbox" {
+                if name == "" {
+                    name = labels.lookup(i) ?? trim_css(elems[i].attrs.lookup("placeholder") ?? "")
+                }
+                if input_values.lookup(i) is .Some(iv) && iv != "" {
+                    value = .Some(move iv)
+                }
+            }
+        } else if tag == "TEXTAREA" {
+            if name == "" {
+                name = labels.lookup(i) ?? trim_css(elems[i].attrs.lookup("placeholder") ?? "")
+            }
+            if text_values.lookup(i) is .Some(tv) {
+                if (try std.text.find(tv, "\n")) is .Ok(_) { return .None }
+                if tv != "" { value = .Some(move tv) }
+            }
+        } else if tag == "LABEL" {
+            role = "LabelText"
+        } else if tag == "BR" {
+            name = "\n"
+        } else if tag == "A" && elems[i].attrs.lookup("href") is .None {
+            return .None
+        } else if tag == "HEADER" || tag == "FOOTER" {
+            let p_tag = match elems[i].parent { .Some(p) => elems[p].tag.clone(), .None => "" }
+            if p_tag != "BODY" { return .None }
+        } else if tag == "TH" {
+            let .Some(p_idx) = elems[i].parent else { return .None }
+            let gp_tag = match elems[p_idx].parent { .Some(gp) => elems[gp].tag.clone(), .None => "" }
+            let cells: Vec<u64> = Vec.new()
+            for c in elems[p_idx].children {
+                if elems[c].tag == "TD" && !elems[c].hidden { cells.push(c) }
+            }
+            let is_data = gp_tag != "THEAD" && cells.len() > 0u64
+            if is_data {
+                let any_text = false
+                for c in cells {
+                    if has_visible_text(elems, strings, layout.styles, layout.text, boxes, c) {
+                        any_text = true
+                        break
+                    }
+                }
+                if !any_text { return .None }
+            }
+            role = if is_data { "rowheader" } else { "columnheader" }
+        } else if tag == "TABLE" {
+            let prev_rank = -2i64
+            let has_head_th = false
+            let caption_idx: Option<u64> = .None
+            for c in elems[i].children {
+                if elems[c].node_type == 1i64 {
+                    let rank = table_section_rank(elems[c].tag)
+                    if rank < prev_rank { return .None }
+                    prev_rank = rank
+                    if elems[c].tag == "THEAD" && !elems[c].hidden && !has_head_th {
+                        for row in elems[c].children {
+                            if !elems[row].hidden {
+                                for cell in elems[row].children {
+                                    if elems[cell].tag == "TH" && !elems[cell].hidden {
+                                        has_head_th = true
+                                        break
+                                    }
+                                }
+                            }
+                            if has_head_th { break }
+                        }
+                    }
+                    if elems[c].tag == "CAPTION" && !elems[c].hidden && caption_idx is .None {
+                        caption_idx = .Some(c)
+                    }
+                }
+            }
+            if !has_head_th { return .None }
+            let anc = elems[i].parent
+            while anc is .Some(a_idx) {
+                if elems[a_idx].tag == "TABLE" { return .None }
+                anc = elems[a_idx].parent
+            }
+            if caption_idx is .Some(cap) {
+                let .Some(cap_name) = name_from_content(elems, strings, layout.styles, layout.text, boxes, cap) else { return .None }
+                if cap_name == "" { return .None }
+                name = move cap_name
+            }
+        }
+
+        if (role == "heading" || role == "link" || role == "button" || role == "cell"
+            || role == "rowheader" || role == "columnheader") && name == "" && tag != "INPUT"
+        {
+            let .Some(computed) = name_from_content(elems, strings, layout.styles, layout.text, boxes, i) else { return .None }
+            name = move computed
+        }
+
+        if role == "paragraph" && (!has_visible_text(elems, strings, layout.styles, layout.text, boxes, i) || has_block_child(elems, i)) {
+            return .None
+        }
+
+        let states = ""
+        let backend_id = nodes.backend_node_id[i]
+        if focused == .Some(backend_id) { states.push(" [focused]") }
+        if checked.contains(i) && (role == "checkbox" || role == "radio") { states.push(" [checked]") }
+        if elems[i].attrs.lookup("disabled") is .Some(_) { states.push(" [disabled]") }
+        if elems[i].attrs.lookup("aria-pressed") is .Some(pressed) {
+            if pressed == "true" { states.push(" [pressed]") }
+            else if pressed == "mixed" { states.push(" [pressed=mixed]") }
+        }
+
+        let pid = nearest_emitted_parent(elems, i)
+        let id = "$i"
+        elems[i].emitted_id = .Some(id.clone())
+        output.push(Node {
+            id: move id,
+            parent: move pid,
+            role: move role,
+            name: move name,
+            value: move value,
+            ignored: false,
+            focusable: false,
+            states: move states,
+            backend: .Some(backend_id),
+            child_ids: Vec.new(),
+            session_id: "",
+        })
+    }
+
+    .Some(move output)
+}
+
+priv fn nearest_emitted_parent(elems: [DomElem], node_idx: u64) -> str {
+    let cur = elems[node_idx].parent
+    while cur is .Some(p) {
+        if elems[p].emitted_id is .Some(id) { return id.clone() }
+        cur = elems[p].parent
+    }
+    ""
+}
+
+priv fn plain_html_nodes(mut browser: Browser) -> Result<Option<Vec<Node>>, str> needs { std.sys.Clock } {
+    let tab = browser.tab.clone()
+    let styles_param = "{\"computedStyles\":[\"display\",\"visibility\",\"text-transform\",\"white-space-collapse\",\"-webkit-text-security\",\"content-visibility\",\"interactivity\",\"overflow-y\",\"reading-flow\"]}"
+    let focus_expr = q("document.designMode === 'on' || document.querySelector('input[type=checkbox]:indeterminate') ? 0 : document.activeElement === document.body ? null : document.activeElement")
+    let has_focus_expr = q("document.hasFocus()")
+
+    let id1 = send_message(mut browser, "DOMSnapshot.captureSnapshot", styles_param, tab.clone())?
+    let id2 = send_message(mut browser, "Runtime.evaluate", "{\"expression\":$focus_expr}", tab.clone())?
+    let id3 = send_message(mut browser, "Runtime.evaluate", "{\"expression\":$has_focus_expr}", tab)?
+
+    let replies = match wait_for_all(mut browser, [id1, id2, id3]) {
+        .Ok(r) => move r
+        .Err(message) => {
+            if message == "Browser disconnected" || message == "Timed out waiting for the browser" {
+                return .Err(message.clone())
+            }
+            return .Ok(.None)
+        }
+    }
+
+    let snapshot_json = replies[0u64].clone()
+    let focus_reply = replies[1u64].clone()
+    let page_reply = replies[2u64].clone()
+
+    let focus_result = at(focus_reply, ["result"]) ?? "{}"
+    if get_str(focus_result, ["type"]) != .Some("object") {
+        return .Ok(.None)
+    }
+
+    let focused: Option<u64> = .None
+    if get_str(focus_result, ["objectId"]) is .Some(object_id) {
+        let encoded_id = q(object_id)
+        let described = call(mut browser, "DOM.describeNode", "{\"objectId\":$encoded_id}")
+        release(mut browser, RemoteObject { id: object_id.clone(), session_id: "" })
+        match described {
+            .Ok(desc) => {
+                focused = get_u64(desc, ["node", "backendNodeId"])
+                if focused is .None { return .Ok(.None) }
+            }
+            .Err(message) => {
+                if message == "Browser disconnected" || message == "Timed out waiting for the browser" {
+                    return .Err(message.clone())
+                }
+                return .Ok(.None)
+            }
+        }
+    }
+
+    let page_focused = at(page_reply, ["result", "value"]) == .Some("true")
+    let .Ok(data) = try std.json.decode<DomSnapshotData>(snapshot_json) else { return .Ok(.None) }
+    .Ok(convert_dom_snapshot(data, focused, page_focused))
+}
+
+test "dom_snapshot whitespace and allowlist helpers" {
+    assert trim_css("  \t\nhello world\r ") == "hello world"
+    assert collapse_css("  a \n\t  b  ") == " a b "
+    assert tag_known("TABLE")
+    assert tag_known("BUTTON")
+    assert !tag_known("SELECT")
+    assert !tag_known("IFRAME")
+    assert attr_allowed("BUTTON", "aria-pressed")
+    assert !attr_allowed("DIV", "tabindex")
+    assert table_parent_ok("TR", "TBODY")
+    assert !table_parent_ok("TD", "DIV")
+}

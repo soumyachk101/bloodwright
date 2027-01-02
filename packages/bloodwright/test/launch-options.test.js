@@ -30,6 +30,29 @@ test('ignoreDefaultArgs drops defaults but keeps managed, explicit, and user fla
   assert.throws(() => args({ ignoreDefaultArgs: '--disable-sync' }), /boolean or an array/);
 });
 
+test('caller feature flags override the defaults in either direction', () => {
+  const featureFlags = options => args(options).filter(flag => flag.includes('-features='));
+  const enabled = flags => flags.find(flag => flag.startsWith('--enable-features=')) ?? '';
+  const disabled = flags => flags.find(flag => flag.startsWith('--disable-features=')) ?? '';
+
+  // CDPScreenshotNewSurface is enabled by default; disabling it must remove it from the enable list.
+  const off = featureFlags({ args: ['--disable-features=CDPScreenshotNewSurface'] });
+  assert.ok(!enabled(off).includes('CDPScreenshotNewSurface'));
+  assert.ok(disabled(off).includes('CDPScreenshotNewSurface'));
+  assert.ok(enabled(off).includes('SkipListAccountsWithoutGaiaCookies'));
+
+  // MediaRouter is disabled by default; enabling it must remove it from the disable list.
+  const on = featureFlags({ args: ['--enable-features=MediaRouter'] });
+  assert.ok(enabled(on).includes('MediaRouter'));
+  assert.ok(!disabled(on).includes('MediaRouter'));
+
+  // Named both ways, the last mention wins and the feature appears in exactly one list.
+  const lastOff = featureFlags({ args: ['--enable-features=Foo', '--disable-features=Foo'] });
+  assert.ok(!enabled(lastOff).includes('Foo') && disabled(lastOff).includes('Foo'));
+  const lastOn = featureFlags({ args: ['--disable-features=Foo', '--enable-features=Foo'] });
+  assert.ok(enabled(lastOn).includes('Foo') && !disabled(lastOn).includes('Foo'));
+});
+
 test('proxy becomes Chromium flags without leaking credentials', () => {
   const flags = args({ proxy: { server: 'user:secret@127.0.0.1:8000', bypass: '.example.com, internal' } });
   assert.ok(flags.includes('--proxy-server=http://127.0.0.1:8000'));

@@ -1,0 +1,11 @@
+exports.transformSync = require('@babel/core').transformSync;
+exports.decorators = require('@babel/plugin-proposal-decorators');
+exports.explicitResourceManagement = require('@babel/plugin-proposal-explicit-resource-management');
+exports.importAttributes = require('@babel/plugin-syntax-import-attributes');
+exports.classProperties = require('@babel/plugin-transform-class-properties');
+exports.classStaticBlock = require('@babel/plugin-transform-class-static-block');
+exports.commonjs = require('@babel/plugin-transform-modules-commonjs');
+exports.privateMethods = require('@babel/plugin-transform-private-methods');
+exports.reactJsx = require('@babel/plugin-transform-react-jsx');
+exports.reactJsxDevelopment = require('@babel/plugin-transform-react-jsx-development');
+exports.typescript = require('@babel/preset-typescript');

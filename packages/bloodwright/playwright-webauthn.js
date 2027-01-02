@@ -1,0 +1,27 @@
+/**
+ * Playwright 1.66.1's virtual WebAuthn authenticator, from https://github.com/microsoft/playwright.
+ * Changed from the original: scripts/playwright-selectors bundles and minifies its page side.
+ *
+ * Playwright
+ * Copyright (c) Microsoft Corporation
+ *
+ * This software contains code derived from the Puppeteer project (https://github.com/puppeteer/puppeteer),
+ * available under the Apache 2.0 license (https://github.com/puppeteer/puppeteer/blob/master/LICENSE).
+ *
+ * Copyright (c) Microsoft Corporation.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/** A script that answers navigator.credentials in the page through the __pwWebAuthnBinding function. */
+export const webAuthnSource = "(() => {var bundle=(()=>{var p=Object.defineProperty;var B=Object.getOwnPropertyDescriptor;var K=Object.getOwnPropertyNames;var R=Object.prototype.hasOwnProperty;var D=(n,o)=>{for(var u in o)p(n,u,{get:o[u],enumerable:!0})},j=(n,o,u,c)=>{if(o&&typeof o==\"object\"||typeof o==\"function\")for(let l of K(o))!R.call(n,l)&&l!==u&&p(n,l,{get:()=>o[l],enumerable:!(c=B(o,l))||c.enumerable});return n};var k=n=>j(p({},\"__esModule\",{value:!0}),n);var v={};D(v,{inject:()=>A});function A(n){if(n.__pwWebAuthnInstalled)return;n.__pwWebAuthnInstalled=!0;let o=n.__pwWebAuthnBinding;if(!o||!n.navigator)return;n.navigator.credentials||Object.defineProperty(n.navigator,\"credentials\",{value:{create:async()=>null,get:async()=>null},writable:!0,configurable:!0});function u(r){let t=r instanceof ArrayBuffer?new Uint8Array(r):new Uint8Array(r.buffer,r.byteOffset,r.byteLength),a=\"\";for(let e=0;e<t.length;e++)a+=String.fromCharCode(t[e]);return n.btoa(a).replaceAll(\"+\",\"-\").replaceAll(\"/\",\"_\").replaceAll(\"=\",\"\")}function c(r){let t=r.replaceAll(\"-\",\"+\").replaceAll(\"_\",\"/\");for(;t.length%4;)t+=\"=\";let a=n.atob(t),e=new Uint8Array(a.length);for(let i=0;i<a.length;i++)e[i]=a.charCodeAt(i);return e.buffer}let l=n.PublicKeyCredential,m=n.AuthenticatorAttestationResponse,b=n.AuthenticatorAssertionResponse;function f(r,t){for(let a of Object.keys(t))Object.defineProperty(r,a,{value:t[a],enumerable:!0,configurable:!0})}function C(r,t,a,e){let i=m?.prototype||Object.prototype,s=Object.create(i);return f(s,{clientDataJSON:r,attestationObject:t}),s.getTransports=()=>[\"internal\"],s.getAuthenticatorData=()=>a,s.getPublicKey=()=>e,s.getPublicKeyAlgorithm=()=>-7,s}function h(r,t,a,e){let i=b?.prototype||Object.prototype,s=Object.create(i);return f(s,{clientDataJSON:r,authenticatorData:t,signature:a,userHandle:e}),s}function g(r,t,a){let e=l?.prototype||Object.prototype,i=Object.create(e);return f(i,{id:r,rawId:c(r),type:\"public-key\",authenticatorAttachment:\"platform\",response:t}),i.getClientExtensionResults=()=>({}),i.toJSON=()=>({id:r,rawId:r,response:a(),authenticatorAttachment:\"platform\",clientExtensionResults:{},type:\"public-key\"}),i}function y(r){if(!r)return new ArrayBuffer(0);if(r instanceof ArrayBuffer)return r;let t=r,a=new Uint8Array(t.byteLength);return a.set(new Uint8Array(t.buffer,t.byteOffset,t.byteLength)),a.buffer}function d(r,t){let a=n.DOMException||Error;throw new a(t,r)}let O=n.navigator.credentials.create.bind(n.navigator.credentials),w=n.navigator.credentials.get.bind(n.navigator.credentials);n.navigator.credentials.create=async function(r){if(!r||!r.publicKey)return O(r);let t=r.publicKey,a={type:\"create\",origin:n.location.origin,challenge:u(y(t.challenge)),rp:{id:t.rp?.id,name:t.rp?.name||\"\"},user:{id:u(y(t.user?.id)),name:t.user?.name||\"\",displayName:t.user?.displayName||\"\"},pubKeyCredParams:(t.pubKeyCredParams||[]).map(s=>({type:s.type,alg:s.alg})),excludeCredentials:(t.excludeCredentials||[]).map(s=>({type:s.type,id:u(y(s.id))})),userVerification:t.authenticatorSelection?.userVerification,residentKey:t.authenticatorSelection?.residentKey},e=await o(a);e.ok||d(e.name,e.message);let i=C(c(e.clientDataJSON),c(e.attestationObject),c(e.authenticatorData),c(e.publicKey));return g(e.id,i,()=>({clientDataJSON:e.clientDataJSON,authenticatorData:e.authenticatorData,transports:i.getTransports(),publicKey:e.publicKey,publicKeyAlgorithm:i.getPublicKeyAlgorithm(),attestationObject:e.attestationObject}))},n.navigator.credentials.get=async function(r){if(!r||!r.publicKey)return w(r);let t=r.publicKey,a={type:\"get\",origin:n.location.origin,challenge:u(y(t.challenge)),rpId:t.rpId||new URL(n.location.origin).hostname,allowCredentials:(t.allowCredentials||[]).map(s=>({type:s.type,id:u(y(s.id))})),userVerification:t.userVerification},e=await o(a);e.ok||d(e.name,e.message);let i=h(c(e.clientDataJSON),c(e.authenticatorData),c(e.signature),e.userHandle?c(e.userHandle):null);return g(e.id,i,()=>({clientDataJSON:e.clientDataJSON,authenticatorData:e.authenticatorData,signature:e.signature,...e.userHandle?{userHandle:e.userHandle}:{}}))},l&&(l.isUserVerifyingPlatformAuthenticatorAvailable=async()=>!0,l.isConditionalMediationAvailable=async()=>!0)}return k(v);})();bundle.inject(globalThis)})()";

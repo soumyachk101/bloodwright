@@ -107,10 +107,15 @@ def discover_browser(
             engine = "blood" if Path(binary).name.lower() in ("blood-browser", "blood-browser.exe") else "chromium"
         return os.path.abspath(binary), engine
     engines = ("blood", "chromium") if engine == "auto" else (engine,)
+    home = search_env.get("HOME", "")
     for kind in engines:
         for name in _NAMES[kind]:
             if binary := _find_binary(name, search_path):
                 return os.path.abspath(binary), kind
+        if (kind == "blood" and os.name == "posix" and os.path.isabs(home)
+                and not (env is not None and ("PATH" in env or "Path" in env))):
+            if binary := _find_binary(os.path.join(home, ".local", "bin", "blood-browser"), search_path):
+                return binary, kind
     raise FileNotFoundError("No supported browser found; install one or set BLOODWRIGHT_BROWSER_PATH")
 
 
@@ -136,17 +141,24 @@ def _feature_name(feature: str) -> str:
 
 def _merge_features(defaults: Sequence[str], args: Sequence[str]) -> list[str]:
     """Chromium reads only the last --enable-features and --disable-features, so pass each once."""
-    enabled = _features(args, "enable")
-    overridden = {_feature_name(name) for name in enabled}
+    # Keep the first position within each switch, but let the last mention choose the switch and token.
     merged = {
-        "enable": [*_features(defaults, "enable"), *enabled],
-        "disable": [*(name for name in _features(defaults, "disable") if _feature_name(name) not in overridden),
-                    *_features(args, "disable")],
+        kind: {_feature_name(token): token for token in _features(defaults, kind)}
+        for kind in ("enable", "disable")
     }
+    requested = {}
+    for flag in args:
+        if _FEATURE_SWITCH.match(flag):
+            kind = "enable" if flag.startswith("--enable-") else "disable"
+            for token in _features([flag], kind):
+                name = _feature_name(token)
+                requested[name] = kind
+                merged[kind][name] = token
+    for name, kind in requested.items():
+        merged["disable" if kind == "enable" else "enable"].pop(name, None)
     return [
         *(flag for flag in defaults if not _FEATURE_SWITCH.match(flag)),
-        *(f"--{kind}-features={','.join({_feature_name(name): name for name in names}.values())}"
-          for kind, names in merged.items() if names),
+        *(f"--{kind}-features={','.join(names.values())}" for kind, names in merged.items() if names),
         *(flag for flag in args if not _FEATURE_SWITCH.match(flag)),
     ]
 

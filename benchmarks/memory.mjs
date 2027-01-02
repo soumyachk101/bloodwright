@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { readdir, readFile } from 'node:fs/promises';
 
 /**
@@ -92,4 +94,26 @@ export async function sampleMemory(rootPid, children) {
     pssMiB: pssKiB / 1024, rssMiB: rssKiB / 1024, privateMiB: privateKiB / 1024,
     committedMiB: committedKiB / 1024, processCount,
   };
+}
+
+// Adopts processes that detach from the one that started them, so that sampling still finds them.
+const subreaper = `
+import ctypes, os, subprocess, sys
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.prctl(36, 1, 0, 0, 0):
+    raise OSError(ctypes.get_errno(), "PR_SET_CHILD_SUBREAPER")
+worker = subprocess.Popen(sys.argv[1:], env={**os.environ, "BENCH_SUBREAPER": str(os.getpid())})
+while True:
+    pid, status = os.waitpid(-1, 0)
+    if pid == worker.pid:
+        sys.exit(os.waitstatus_to_exitcode(status))
+`;
+
+/** Runs `main` in a copy of this process whose parent adopts detached descendants. @param {() => Promise<void>} main */
+export async function underSubreaper(main) {
+  if (process.env.BENCH_SUBREAPER) return main();
+  const child = spawn('python3', ['-c', subreaper, process.execPath, ...process.argv.slice(1)], { stdio: 'inherit' });
+  const [code, signal] = await once(child, 'exit');
+  if (signal) throw new Error('Benchmark interrupted: ' + signal);
+  process.exitCode = code;
 }

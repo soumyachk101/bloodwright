@@ -14,6 +14,66 @@ async function serve(t, handler) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
+test('stitches cross-site iframe snapshots and routes actions to their refs', live, async (t) => {
+  const nested = await serve(t, (_, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
+    .end('<!doctype html><button onclick="this.textContent = &quot;Nested clicked&quot;">Nested action</button>'));
+  const child = await serve(t, (_, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
+    .end(`<!doctype html><label>SSO code <input></label>
+      <button onclick="document.querySelector('output').textContent = document.querySelector('input').value">Confirm code</button>
+      <output>Waiting for code</output><br><iframe title="Nested frame" src="${nested}"></iframe>`));
+  // Chrome isolates sites rather than origins, so a port change alone would not force an OOPIF.
+  const crossSite = child.replace('127.0.0.1', 'localhost');
+  const url = await serve(t, (_, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
+    .end(`<!doctype html><h1>Outside iframe</h1><main>
+      <iframe title="Sign-in frame" style="margin:45px 0 0 140px;width:550px;height:290px" src="${crossSite}"></iframe>
+    </main>`));
+  const manager = new SessionManager();
+  t.after(() => manager.closeAll());
+  await manager.open({ url, engine: 'chromium', executablePath });
+  const { text } = await manager.snapshot();
+  const lines = text.split('\n');
+  const frame = lines.find(line => line.includes('Iframe "Sign-in frame"'));
+  assert.ok(frame, text);
+  const ref = (role, name) => {
+    const line = lines.find(line => line.includes(`- ${role} "${name}"`));
+    assert.ok(line?.match(/^ +/)[0].length > frame.match(/^ +/)[0].length, text);
+    return '@' + line.match(/\[ref=(e\d+)\]/)[1];
+  };
+  const input = ref('textbox', 'SSO code');
+  const confirm = ref('button', 'Confirm code');
+  const nestedAction = ref('button', 'Nested action');
+  await manager.fill({ target: input, value: 'accepted' });
+  await manager.press({ target: input, key: 'End' });
+  await manager.type({ target: input, text: '!' });
+  await manager.click({ target: confirm });
+  await manager.click({ target: nestedAction });
+  const updated = (await manager.snapshot({ selector: 'main' })).text;
+  assert.match(updated, /status: "accepted!"/);
+  assert.match(updated, /button "Nested clicked"/);
+  assert.doesNotMatch((await manager.snapshot({ selector: 'h1' })).text, /Confirm code|Nested clicked/);
+  await manager.eval({ expression: 'document.querySelector("iframe").remove()' });
+  assert.doesNotMatch((await manager.snapshot()).text, /Confirm code|Nested clicked/);
+  await assert.rejects(manager.click({ target: confirm }), /Unknown ref/);
+});
+
+test('force permits a batch to click a visible disabled target', live, async (t) => {
+  const url = await serve(t, (_, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
+    .end('<button disabled>Disabled</button><button hidden>Hidden</button>'));
+  const manager = new SessionManager();
+  t.after(() => manager.closeAll());
+  await manager.open({ url, engine: 'chromium', executablePath });
+  await assert.rejects(manager.click({ target: 'button[disabled]', timeout: 100 }), /waiting for target to be enabled/);
+  const forced = await manager.batch('default', {
+    steps: [{ action: 'click', target: 'button[disabled]', force: true, timeout: 100 }],
+  });
+  assert.equal(forced.stepsCompleted, 1);
+  assert.deepEqual(forced.results.map(step => step.outcome.status), ['succeeded']);
+  await assert.rejects(manager.click({ target: 'button[hidden]', force: true, timeout: 100 }), /waiting for target to be visible/);
+  assert.match((await manager.batch('default', {
+    steps: [{ action: 'click', target: 'button[disabled]', force: 'true' }],
+  })).error, /Batch click force must be a boolean/);
+});
+
 test('fuses post-action snapshots, scopes by CSS and viewport, and invalidates mismatched baselines', live, async (t) => {
   const url = await serve(t, (request, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
     .end(request.url === '/next' ? '<h1>Next page</h1>' : `<!doctype html><h1>Outside</h1><main id="scope">
@@ -54,7 +114,10 @@ test('batches work atomically, with ordered results and explicit failure policy'
   const manager = new SessionManager();
   t.after(() => manager.closeAll());
   const url = 'data:text/html,<label>Input <input></label>';
-  assert.deepEqual(await manager.batch(undefined, { steps: [] }), { stepsCompleted: 0, results: [] });
+  const empty = await manager.batch(undefined, { steps: [] });
+  assert.deepEqual(empty, { stepsCompleted: 0, results: [], outcome: {
+    status: 'succeeded', retrySafe: false, evidence: { action: 'batch', dispatched: false },
+  } });
   await assert.rejects(manager.batch(undefined, { steps: 'invalid' }), /must be an array/);
   const { snapshot } = await manager.open({ url, engine: 'chromium', executablePath, snapshot: 'full' });
   const [, input] = snapshot.text.match(/textbox "Input" \[ref=(e\d+)\]/);
@@ -66,21 +129,27 @@ test('batches work atomically, with ordered results and explicit failure policy'
   const queued = manager.fill({ target: 'input', value: 'later' });
   const result = await work;
   assert.equal(result.stepsCompleted, 3, JSON.stringify(result));
-  assert.deepEqual(result.results, [null, null, null]);
+  assert.deepEqual(result.results.map(step => step.outcome.status), ['succeeded', 'succeeded', 'succeeded']);
+  assert.deepEqual(result.results.map(step => step.outcome.evidence.dispatched), [true, false, true]);
+  assert.equal(result.outcome.evidence.dispatched, true);
   assert.equal(result.snapshot.isDiff, true);
   assert.match(result.snapshot.text, /\+ .*value="onetwo"/);
   await queued;
 
   const steps = [{ action: 'click', target: '@e99' }, { action: 'fill', target: 'input', value: 'continued' }];
   const failed = await manager.batch('default', { steps, snapshot: 'full' });
-  assert.deepEqual(failed, {
-    stepsCompleted: 0, results: [], stepIndex: 0, action: 'click', error: 'Unknown ref: e99; take a snapshot first',
+  const { outcome: failedOutcome, results: failedSteps, ...failure } = failed;
+  assert.deepEqual(failure, {
+    stepsCompleted: 0, stepIndex: 0, action: 'click', error: 'Unknown ref: e99; take a snapshot first',
   });
+  assert.equal(failedOutcome.retrySafe, true);
+  assert.equal(failedSteps[0].outcome.status, 'failed');
   assert.equal((await manager.eval({ expression: 'document.querySelector("input").value' })).value, 'later');
   const continued = await manager.batch('default', { steps, stopOnError: false, snapshot: 'full' });
   assert.equal(continued.stepsCompleted, 1);
   assert.equal(continued.results[0].stepIndex, 0);
-  assert.equal(continued.results[1], null);
+  assert.equal(continued.results[1].outcome.status, 'succeeded');
+  assert.equal(continued.outcome.retrySafe, false);
   assert.match(continued.snapshot.text, /value="continued"/);
   const rejected = await manager.batch('default', { steps: [{ action: 'eval' }] });
   assert.match(rejected.error, /Unknown batch action/);
@@ -105,11 +174,14 @@ test('preserves completed action and batch results when a click removes its snap
     .end('<div id="scope"><button onclick="this.parentElement.remove()">Remove</button></div>'));
   const selector = '#scope';
   await manager.open({ url, engine: 'chromium', executablePath, snapshot: 'full', selector });
-  assert.deepEqual(await manager.click({ target: 'button', snapshot: 'diff', selector }),
-    { snapshotError: 'Snapshot selector did not match: #scope' });
+  const clicked = await manager.click({ target: 'button', snapshot: 'diff', selector });
+  assert.equal(clicked.outcome.status, 'succeeded');
+  assert.equal(clicked.snapshotError, 'Snapshot selector did not match: #scope');
   await manager.open({ url, snapshot: 'full', selector });
-  assert.deepEqual(await manager.batch('default', { steps: [{ action: 'click', target: 'button' }], snapshot: 'diff', selector }),
-    { stepsCompleted: 1, results: [null], snapshotError: 'Snapshot selector did not match: #scope' });
+  const batched = await manager.batch('default', { steps: [{ action: 'click', target: 'button' }], snapshot: 'diff', selector });
+  assert.equal(batched.stepsCompleted, 1);
+  assert.deepEqual(batched.results.map(step => step.outcome.status), ['succeeded']);
+  assert.equal(batched.snapshotError, 'Snapshot selector did not match: #scope');
   await assert.rejects(manager.snapshot({ selector }), /Snapshot selector did not match/);
 });
 
@@ -135,6 +207,116 @@ test('blocks media before navigation without blocking scripts, and allows opt-ou
   assert.equal(requested.includes('/preview'), false);
   await manager.open({ url, blockMedia: false });
   assert.equal(requested.includes('/preview'), true);
+});
+
+for (const driver of ['direct', 'playwright']) {
+  test(`${driver} driver keeps the viewport and color scheme in every tab and after a relaunch`, live, async (t) => {
+    const url = await serve(t, (_, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
+      .end(`<!doctype html><meta name="viewport" content="width=device-width"><body><a href="/" target="_blank">Popup</a><script>
+        const emulated = () => [innerWidth, innerHeight, matchMedia("(prefers-color-scheme: dark)").matches].join();
+        document.title = emulated();
+        addEventListener('resize', () => { document.title = emulated(); });
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { document.title = emulated(); });
+        const measurements = new BroadcastChannel('measurements');
+        measurements.onmessage = ({ data }) => {
+          if (data === 'measure') measurements.postMessage(emulated());
+        };
+      </script>`));
+    const manager = new SessionManager({ driver });
+    t.after(() => manager.closeAll());
+    const emulated = async () => (await manager.eval({ expression: 'emulated()' })).value;
+    await manager.open({ url, engine: 'chromium', executablePath });
+
+    for (const [width, height, colorScheme] of [[390, 844, 'dark'], [1280, 720, 'light']]) {
+      const expected = [width, height, colorScheme === 'dark'].join();
+      await manager.newTab({ url });
+      assert.equal((await manager.resize({ width, height })).tabIndex, 1);
+      await manager.emulateMedia({ colorScheme });
+      assert.equal(await emulated(), expected);
+      assert.equal((await manager.eval({ expression: `new Promise(resolve => {
+        const timeout = setTimeout(() => resolve(null), 3000);
+        measurements.onmessage = ({ data }) => { clearTimeout(timeout); resolve(data); };
+        measurements.postMessage('measure');
+      })` })).value, expected);
+      const png = Buffer.from((await manager.screenshot()).base64, 'base64');
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height]);
+
+      assert.equal((await manager.open({ url: url.replace('127.0.0.1', 'localhost') })).title, expected);
+      await manager.closeTab();
+      assert.equal(await emulated(), expected);
+      assert.equal((await manager.newTab({ url })).title, expected);
+
+      await manager.click({ target: 'a' });
+      while ((await manager.tabs()).tabs.length < 3) await delay(20);
+      await manager.switchTab({ index: 2 });
+      let title;
+      for (let attempt = 0; attempt < 100 && title !== expected; attempt++) {
+        title = (await manager.tabs()).tabs[2].title;
+        if (title !== expected) await delay(20);
+      }
+      assert.equal(title, expected);
+      await manager.wait({ target: 'a' });
+      assert.equal(await emulated(), expected);
+
+      const engine = colorScheme === 'dark' ? 'auto' : 'chromium';
+      assert.equal((await manager.open({ url, engine, executablePath })).title, expected);
+      assert.equal((await manager.tabs()).tabs.length, 1);
+    }
+  });
+
+  test(`${driver} driver updates the color scheme in a loaded cross-site iframe`, live, async (t) => {
+    const child = await serve(t, (_, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
+      .end(`<!doctype html><script>
+        addEventListener('message', ({ source, origin }) => {
+          source.postMessage(matchMedia('(prefers-color-scheme: dark)').matches, origin);
+        });
+      </script>`));
+    const crossSite = child.replace('127.0.0.1', 'localhost');
+    const url = await serve(t, (_, response) => response.writeHead(200, { 'Content-Type': 'text/html' })
+      .end(`<!doctype html><iframe src="${crossSite}"></iframe>`));
+    const manager = new SessionManager({ driver });
+    t.after(() => manager.closeAll());
+    await manager.open({ url, engine: 'chromium', executablePath });
+
+    const prefersDark = async () => (await manager.eval({ expression: `new Promise(resolve => {
+      const timeout = setTimeout(() => resolve(null), 3000);
+      addEventListener('message', ({ data }) => { clearTimeout(timeout); resolve(data); }, { once: true });
+      frames[0].postMessage('measure', ${JSON.stringify(crossSite)});
+    })` })).value;
+    await manager.emulateMedia({ colorScheme: 'light' });
+    assert.equal(await prefersDark(), false);
+    await manager.emulateMedia({ colorScheme: 'dark' });
+    assert.equal(await prefersDark(), true);
+
+    await manager.eval({ expression: `new Promise(resolve => {
+      const previous = document.querySelector('iframe');
+      const next = previous.cloneNode();
+      next.onload = () => resolve();
+      previous.replaceWith(next);
+    })` });
+    assert.equal(await prefersDark(), true);
+    await manager.emulateMedia({ colorScheme: 'light' });
+    assert.equal(await prefersDark(), false);
+  });
+}
+
+test('rejects an invalid viewport or color scheme and keeps the last one', live, async (t) => {
+  const manager = new SessionManager();
+  t.after(() => manager.closeAll());
+  await manager.open({ url: 'about:blank', engine: 'chromium', executablePath });
+  await manager.resize({ width: 390, height: 844 });
+  for (const size of [{ width: 0, height: 844 }, { width: 390.5, height: 844 }, { width: 390 }]) {
+    await assert.rejects(manager.resize(size), /must be an integer/);
+  }
+  for (const colorScheme of ['light', 'dark']) {
+    await manager.emulateMedia({ colorScheme });
+    await assert.rejects(manager.emulateMedia({ colorScheme: 'sepia' }), /colorScheme must be light or dark/);
+    await assert.rejects(manager.emulateMedia(), /colorScheme must be light or dark/);
+    await manager.newTab();
+    assert.equal((await manager.eval({
+      expression: 'innerWidth + "," + matchMedia("(prefers-color-scheme: ' + colorScheme + ')").matches',
+    })).value, '390,true');
+  }
 });
 
 test('limits tabs by activation recency and supports a single active tab', live, async (t) => {
@@ -181,7 +363,8 @@ test('skips pre-aborted and queued session requests', async () => {
   const queued = manager.eval({ expression: 'document.title', signal: controller.signal });
   controller.abort(reason);
   await assert.rejects(queued, error => error === reason);
-  await assert.rejects(manager.open({ url: 'about:blank', signal: controller.signal }), error => error === reason);
+  await assert.rejects(manager.open({ url: 'about:blank', signal: controller.signal }),
+    error => error.cause === reason && error.outcome.status === 'failed' && error.outcome.retrySafe);
   assert.equal((await first).open, false);
   assert.equal((await manager.status()).open, false);
 });
@@ -207,8 +390,9 @@ test('uses per-tab refs and snapshots for real browser actions', {
   assert.deepEqual(manager.listSessions(), []);
   assert.equal((await manager.status()).open, false);
   await assert.rejects(manager.snapshot(), /No open session/);
-  assert.deepEqual(await manager.open({ url, executablePath, engine: 'chromium', timeout: 10_000 }),
-    { session: 'default', url: url + '/', title: 'Session fixture', tabIndex: 0 });
+  const { outcome, ...opened } = await manager.open({ url, executablePath, engine: 'chromium', timeout: 10_000 });
+  assert.equal(outcome.status, 'succeeded');
+  assert.deepEqual(opened, { session: 'default', url: url + '/', title: 'Session fixture', tabIndex: 0 });
 
   const initial = await manager.snapshot({ diff: true });
   assert.equal(initial.isDiff, false);
@@ -224,7 +408,7 @@ test('uses per-tab refs and snapshots for real browser actions', {
   await manager.type({ target: input, text: '!' });
   await manager.press({ target: input, key: 'Backspace' });
   assert.equal((await manager.text({ target: button })).text, 'Add');
-  assert.deepEqual(await manager.select({ target: select, value: 'blue' }), ['blue']);
+  assert.deepEqual((await manager.select({ target: select, value: 'blue' })).values, ['blue']);
   assert.equal((await manager.text({ target: 'output' })).text, 'Clicked');
   await manager.wait({ target: '@' + button, timeout: 1_000 });
   await manager.wait({ target: 'output', timeout: 1_000 });

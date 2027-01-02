@@ -1,0 +1,250 @@
+{
+  "metadata": {
+    "date": "2026-12-31T13:07:46.012Z",
+    "bloodwright": "0.6.2",
+    "commit": "7a488e8ce7441078c9ca7e91032e75066ed0dcab",
+    "browser": "Google Chrome for Testing 156.0.8078.47",
+    "browserSha256": "230f0db8c5086182f46c59c867c0d461eb525d6552dfad226ea6b4d9ec249db2",
+    "node": "v22.12.0",
+    "playwright": "1.66.1",
+    "os": "linux 6.8.0-1060-aws",
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "cores": 4,
+    "memoryGiB": 16,
+    "runs": 5,
+    "sandbox": true
+  },
+  "results": [
+    {
+      "workload": "6 specs, 1 worker",
+      "arm": "bloodwright test",
+      "medianMs": 756,
+      "peakPssMiB": 268,
+      "peakRssMiB": 861,
+      "runsMs": [
+        671,
+        804,
+        776,
+        756,
+        692
+      ],
+      "runsPssMiB": [
+        264,
+        271,
+        270,
+        268,
+        268
+      ]
+    },
+    {
+      "workload": "6 specs, 1 worker",
+      "arm": "Bloodwright adapter",
+      "medianMs": 3132,
+      "peakPssMiB": 457,
+      "peakRssMiB": 1056,
+      "runsMs": [
+        3057,
+        3134,
+        3227,
+        3132,
+        2883
+      ],
+      "runsPssMiB": [
+        501,
+        457,
+        455,
+        455,
+        457
+      ]
+    },
+    {
+      "workload": "6 specs, 1 worker",
+      "arm": "Stock Playwright",
+      "medianMs": 3350,
+      "peakPssMiB": 519,
+      "peakRssMiB": 1316,
+      "runsMs": [
+        3341,
+        3756,
+        3553,
+        3350,
+        3131
+      ],
+      "runsPssMiB": [
+        549,
+        519,
+        519,
+        520,
+        519
+      ]
+    },
+    {
+      "workload": "6 specs, 2 workers",
+      "arm": "bloodwright test",
+      "medianMs": 842,
+      "peakPssMiB": 453,
+      "peakRssMiB": 1708,
+      "runsMs": [
+        842,
+        827,
+        1208,
+        866,
+        735
+      ],
+      "runsPssMiB": [
+        454,
+        453,
+        452,
+        451,
+        453
+      ]
+    },
+    {
+      "workload": "6 specs, 2 workers",
+      "arm": "bloodwright test --share-browser",
+      "medianMs": 853,
+      "peakPssMiB": 355,
+      "peakRssMiB": 1148,
+      "runsMs": [
+        837,
+        876,
+        964,
+        844,
+        853
+      ],
+      "runsPssMiB": [
+        358,
+        355,
+        349,
+        355,
+        347
+      ]
+    },
+    {
+      "workload": "6 specs, 2 workers",
+      "arm": "Bloodwright adapter",
+      "medianMs": 2266,
+      "peakPssMiB": 711,
+      "peakRssMiB": 1940,
+      "runsMs": [
+        2266,
+        2160,
+        2302,
+        2226,
+        2299
+      ],
+      "runsPssMiB": [
+        755,
+        707,
+        710,
+        711,
+        715
+      ]
+    },
+    {
+      "workload": "6 specs, 2 workers",
+      "arm": "Stock Playwright",
+      "medianMs": 2774,
+      "peakPssMiB": 822,
+      "peakRssMiB": 2444,
+      "runsMs": [
+        2826,
+        2774,
+        3212,
+        2567,
+        2554
+      ],
+      "runsPssMiB": [
+        854,
+        823,
+        816,
+        822,
+        813
+      ]
+    },
+    {
+      "workload": "80 specs, 4 workers",
+      "arm": "bloodwright test",
+      "medianMs": 2957,
+      "peakPssMiB": 923,
+      "peakRssMiB": 3479,
+      "runsMs": [
+        3327,
+        2707,
+        3234,
+        2957,
+        2894
+      ],
+      "runsPssMiB": [
+        916,
+        931,
+        923,
+        920,
+        926
+      ]
+    },
+    {
+      "workload": "80 specs, 4 workers",
+      "arm": "bloodwright test --share-browser",
+      "medianMs": 4665,
+      "peakPssMiB": 651,
+      "peakRssMiB": 1782,
+      "runsMs": [
+        5041,
+        5028,
+        4609,
+        4481,
+        4665
+      ],
+      "runsPssMiB": [
+        654,
+        657,
+        646,
+        651,
+        648
+      ]
+    },
+    {
+      "workload": "80 specs, 4 workers",
+      "arm": "Bloodwright adapter",
+      "medianMs": 11782,
+      "peakPssMiB": 1266,
+      "peakRssMiB": 3778,
+      "runsMs": [
+        11723,
+        11872,
+        10842,
+        11991,
+        11782
+      ],
+      "runsPssMiB": [
+        1308,
+        1266,
+        1272,
+        1260,
+        1265
+      ]
+    },
+    {
+      "workload": "80 specs, 4 workers",
+      "arm": "Stock Playwright",
+      "medianMs": 16951,
+      "peakPssMiB": 1438,
+      "peakRssMiB": 4729,
+      "runsMs": [
+        16305,
+        16951,
+        16373,
+        17320,
+        17198
+      ],
+      "runsPssMiB": [
+        1475,
+        1433,
+        1448,
+        1438,
+        1436
+      ]
+    }
+  ]
+}

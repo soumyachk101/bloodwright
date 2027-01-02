@@ -1,0 +1,267 @@
+namespace bloodwright
+
+priv struct DriverPage { target: str, context: str, session: str, url: str, frame: str }
+priv struct DriverState { contexts: Vec<str>, pages: Vec<DriverPage> }
+
+priv fn driver_id(args: str, key: str) -> Result<Option<str>, str> {
+    let .Some(raw) = at(args, [key.clone()]) else { return .Ok(.None) }
+    let .Some(id) = string_of(raw) else { return .Err("Expected a string $key") }
+    .Ok(.Some(id.clone()))
+}
+
+priv fn driver_context(state: DriverState, id: Option<str>) -> Option<str> {
+    if id is .Some(context) {
+        if state.contexts.contains(context) { return .Some(context.clone()) }
+        return .None
+    }
+    if state.contexts.len() == 0u64 { return .None }
+    .Some(state.contexts[state.contexts.len() - 1u64].clone())
+}
+
+priv fn driver_page(state: DriverState, id: Option<str>) -> Option<u64> {
+    if id is .Some(target) {
+        for i in 0..state.pages.len() {
+            if state.pages[i].target == target { return .Some(i) }
+        }
+        return .None
+    }
+    if state.pages.len() == 0u64 { return .None }
+    .Some(state.pages.len() - 1u64)
+}
+
+priv fn driver_session(state: DriverState, session: str) -> Option<u64> {
+    if session == "" { return .None }
+    for i in 0..state.pages.len() {
+        if state.pages[i].session == session { return .Some(i) }
+    }
+    .None
+}
+
+priv fn browser_call(mut browser: Browser, method: str, params: str) -> Result<str, str> needs { std.sys.Clock } {
+    let id = send_message(mut browser, method, params, "")?
+    wait_for(mut browser, id)
+}
+
+priv fn driver_reply(mut server: Server, line: str) -> str
+    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock }
+{
+    let bytes = std.bytes.of_str(line)
+    let cursor = std.json.Cursor.new(bytes.view_of())
+    if (try std.json.Cursor.skip_value(mut cursor)) is .Err(_) {
+        return rpc_error("null", "-32700", "Parse error")
+    }
+    let method = get_str(line, ["method"]) ?? ""
+    if get_str(line, ["jsonrpc"]) != .Some("2.0") || method == "" {
+        return rpc_error("null", "-32600", "Invalid Request")
+    }
+    let .Some(id) = at(line, ["id"]) else { return "" }
+    let args = at(line, ["params"]) ?? "{}"
+    match method {
+        "launch" | "newContext" | "newPage" | "closeContext" | "closePage" | "close" | "goto"
+            | "click" | "fill" | "textContent" | "evaluate" | "title" | "url" | "ariaSnapshot" => {},
+        _ => return rpc_error(id, "-32601", "Method not found"),
+    }
+    match driver_dispatch(mut server, method, args) {
+        .Ok(result) => "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":$result}",
+        .Err(message) => rpc_error(id, "-32000", message),
+    }
+}
+
+priv fn driver_dispatch(mut server: Server, method: str, args: str) -> Result<str, str>
+    needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock }
+{
+    if method == "launch" {
+        if server.browser is .Some(_) { return .Err("Browser already launched") }
+        let .Some(executable) = discover_chromium() else { return .Err("No Chromium executable found") }
+        let browser = spawn_chrome(executable, .None, at(args, ["chromiumSandbox"]) != .Some("true"))?
+        if browser_call(mut browser, "Browser.getVersion", "{}") is .Err(message) {
+            close_browser(move browser)
+            return .Err(message.clone())
+        }
+        store_driver_browser(mut server, move browser)
+        return .Ok("null")
+    }
+    if method == "close" {
+        let _ = close_session(mut server)
+        return .Ok("null")
+    }
+    let taken = std.mem.take(mut server.browser)
+    let .Some(browser) = move taken else { return .Err("Browser is closed") }
+    let answer = driver_operation(mut server, mut browser, method, args)
+    store_driver_browser(mut server, move browser)
+    answer
+}
+
+priv fn store_driver_browser(mut server: Server, move browser: Browser) needs { std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    let previous = std.mem.replace(mut server.browser, .Some(move browser))
+    if (move previous) is .Some(stale) { close_browser(move stale) }
+}
+
+priv fn forget_driver_page(mut browser: Browser, session: str) {
+    detach_oopif(mut browser, session)
+    if browser.tab == session {
+        browser.tab = ""
+        browser.frame = ""
+        browser.url = ""
+    }
+}
+
+priv fn driver_operation(mut server: Server, mut browser: Browser, method: str, args: str) -> Result<str, str>
+    needs { std.sys.Clock }
+{
+    if method == "newContext" {
+        let result = browser_call(mut browser, "Target.createBrowserContext", "{}")?
+        let .Some(context) = get_str(result, ["browserContextId"]) else { return .Err("No browser context ID") }
+        let encoded = q(context)
+        browser.driver.contexts.push(move context)
+        return .Ok("{\"contextId\":$encoded}")
+    }
+    if method == "closeContext" {
+        let id = driver_id(args, "contextId")?
+        let .Some(context) = driver_context(browser.driver, id) else {
+            if id is .None { return .Ok("null") }
+            return .Err("Context is closed")
+        }
+        let encoded = q(context)
+        let _ = browser_call(mut browser, "Target.disposeBrowserContext", "{\"browserContextId\":$encoded}")?
+        let contexts: Vec<str> = Vec.new()
+        for open in browser.driver.contexts {
+            if open != context { contexts.push(open.clone()) }
+        }
+        browser.driver.contexts = move contexts
+        let kept: Vec<DriverPage> = Vec.new()
+        for i in 0..browser.driver.pages.len() {
+            if browser.driver.pages[i].context == context {
+                let session = browser.driver.pages[i].session.clone()
+                forget_driver_page(mut browser, session)
+            } else {
+                kept.push(browser.driver.pages[i].clone())
+            }
+        }
+        browser.driver.pages = move kept
+        return .Ok("null")
+    }
+    if method == "newPage" {
+        let id = driver_id(args, "contextId")?
+        let .Some(context) = driver_context(browser.driver, id) else { return .Err("Context is closed") }
+        let encoded = q(context)
+        let result = browser_call(mut browser, "Target.createTarget", "{\"url\":\"about:blank\",\"browserContextId\":$encoded}")?
+        let .Some(target) = get_str(result, ["targetId"]) else { return .Err("No page target ID") }
+        browser.tab = ""
+        browser.frame = ""
+        browser.url = "about:blank"
+        let page_id = q(target)
+        if attach_driver_page(mut browser, target) is .Err(message) {
+            let _ = browser_call(mut browser, "Target.closeTarget", "{\"targetId\":$page_id}")
+            let session = browser.tab.clone()
+            if session != "" { forget_driver_page(mut browser, session) }
+            return .Err(message.clone())
+        }
+        server.plain_snapshot = true
+        browser.driver.pages.push(DriverPage {
+            target: move target, context: context.clone(), session: browser.tab.clone(),
+            url: browser.url.clone(), frame: browser.frame.clone(),
+        })
+        return .Ok("{\"pageId\":$page_id}")
+    }
+    let id = driver_id(args, "pageId")?
+    let .Some(index) = driver_page(browser.driver, id) else {
+        if method == "closePage" && id is .None { return .Ok("null") }
+        return .Err("Page is closed")
+    }
+    if method == "closePage" {
+        let target = q(browser.driver.pages[index].target)
+        let _ = browser_call(mut browser, "Target.closeTarget", "{\"targetId\":$target}")?
+        let session = browser.driver.pages[index].session.clone()
+        forget_driver_page(mut browser, session)
+        let kept: Vec<DriverPage> = Vec.new()
+        for i in 0..browser.driver.pages.len() {
+            if i != index { kept.push(browser.driver.pages[i].clone()) }
+        }
+        browser.driver.pages = move kept
+        return .Ok("null")
+    }
+    let session = browser.driver.pages[index].session.clone()
+    if browser.tab != session {
+        browser.tab = move session
+        browser.frame = browser.driver.pages[index].frame.clone()
+        browser.url = browser.driver.pages[index].url.clone()
+        server.plain_snapshot = true
+    }
+    let result = driver_page_operation(mut server, mut browser, method, args)
+    browser.driver.pages[index].url = browser.url.clone()
+    let value = result?
+    let url = q(browser.url)
+    .Ok("{\"value\":$value,\"url\":$url}")
+}
+
+priv fn attach_driver_page(mut browser: Browser, target: str) -> Result<(), str> needs { std.sys.Clock } {
+    attach_target(mut browser, target)?
+    if browser.tab == "" { return .Err("No page session ID") }
+    let _ = call(mut browser, "Network.enable", "{}")?
+    let _ = call(mut browser, "Emulation.setDeviceMetricsOverride",
+        "{\"width\":1280,\"height\":720,\"deviceScaleFactor\":1,\"mobile\":false}")?
+    .Ok(())
+}
+
+priv fn driver_page_operation(mut server: Server, mut browser: Browser, method: str, args: str) -> Result<str, str>
+    needs { std.sys.Clock }
+{
+    let timeout = get_u64(args, ["timeout"]) ?? 30000u64
+    if method == "goto" {
+        let .Some(url) = get_str(args, ["url"]) else { return .Err("Expected a URL") }
+        let encoded = q(url)
+        browser.driver_response = .Some("")
+        let navigated = navigate(mut server, mut browser, "Page.navigate", "{\"url\":$encoded}", timeout)
+        let response = std.mem.take(mut browser.driver_response) ?? ""
+        navigated?
+        if browser.same_document { return .Ok("null") }
+        return .Ok(at(response, ["response"]) ?? "null")
+    }
+    if method == "url" || method == "title" {
+        let result = evaluate(mut browser, if method == "url" { "location.href" } else { "document.title" })?
+        if method == "url" { browser.url = get_str(result, ["value"]) ?? "" }
+        return .Ok(at(result, ["value"]) ?? "null")
+    }
+    if method == "evaluate" {
+        let .Some(expression) = get_str(args, ["expression"]) else { return .Err("Expected a JavaScript expression") }
+        return eval_value(mut browser, expression)
+    }
+    let .Some(selector) = get_str(args, ["selector"]) else { return .Err("Expected a CSS selector") }
+    let strict = at(args, ["strict"]) == .Some("true")
+    let force = at(args, ["force"]) == .Some("true")
+    let state = if method == "textContent" || method == "ariaSnapshot" { "attached" }
+        else if force && method == "click" { "visible" } else { "enabled" }
+    let value = get_str(args, ["value"])
+    if method == "fill" && value is .None { return .Err("Expected a text value") }
+    let object = wait_target(server, mut browser, selector, state, timeout, .Some(strict))?
+    let result: Result<str, str> = match method {
+        "click" => driver_void(click_object(mut browser, object, force)),
+        "fill" => driver_void(fill_object(mut browser, object, value ?? "")),
+        "textContent" => driver_text(mut browser, object),
+        _ => driver_snapshot(mut server, mut browser, object),
+    }
+    release(mut browser, object)
+    result
+}
+
+priv fn driver_void(result: Result<(), str>) -> Result<str, str> {
+    match result {
+        .Ok(_) => .Ok("null"),
+        .Err(message) => .Err(message.clone()),
+    }
+}
+
+priv fn driver_text(mut browser: Browser, object: RemoteObject) -> Result<str, str> needs { std.sys.Clock } {
+    let result = call_on(mut browser, object, "function () { return this.textContent; }", "")?
+    .Ok(at(result, ["value"]) ?? "null")
+}
+
+priv fn driver_snapshot(mut server: Server, mut browser: Browser, object: RemoteObject) -> Result<str, str> needs { std.sys.Clock } {
+    let id = q(object.id)
+    let root = call(mut browser, "DOM.describeNode", "{\"objectId\":$id}")?
+    let .Some(backend) = get_u64(root, ["node", "backendNodeId"]) else { return .Err("No accessibility root") }
+    let nodes = snapshot_nodes(mut server, mut browser)?
+    let tree = format_tree_with_root(nodes, false, true, .Some(backend))
+    .Ok(q(std.text.join(tree.lines, "\n")))
+}
