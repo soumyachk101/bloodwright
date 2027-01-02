@@ -99,7 +99,7 @@ test('headless launches prefer the newest complete headless shell from the Playw
     const root = join(cache, 'chromium_headless_shell-' + revision);
     const path = join(root, 'chrome-headless-shell-' + platform, 'chrome-headless-shell' + (windows ? '.exe' : ''));
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, '', { mode: 0o700 });
+    await writeFile(path, '\x7fELF', { mode: 0o700 });
     if (complete) await writeFile(join(root, 'INSTALLATION_COMPLETE'), '');
     return path;
   };
@@ -119,7 +119,8 @@ test('headless launches prefer the newest complete headless shell from the Playw
   const restricted = process.platform === 'linux'
     && (await readFile('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', 'utf8').catch(() => '')).trim() === '1';
   if (restricted) {
-    assert.equal(await discover({ chromiumSandbox: undefined }), chrome);
+    assert.equal(await discover({ chromiumSandbox: undefined, env: { ...env, CHROME_DEVEL_SANDBOX: '' } }), chrome);
+    assert.equal(await discover({ chromiumSandbox: undefined, env: { ...env, CHROME_DEVEL_SANDBOX: chrome } }), chrome, 'a helper must be setuid root');
     assert.equal(await discover({ chromiumSandbox: undefined, args: ['--no-sandbox'] }), shell);
   }
   const shellOnly = { ...env, PATH: '' };
@@ -141,7 +142,7 @@ test('discovers the paired native browser without using the npm launcher', async
   await writeFile(join(dir, 'package.json'), '{"type":"module"}');
   await writeFile(join(wrapper, 'package.json'), '{}');
   await writeFile(join(platform, 'package.json'), '{}');
-  for (const file of ['launcher.js', 'playwright-cache.js', 'playwright-peer.js']) {
+  for (const file of ['launcher.js', 'linux-sandbox.js', 'playwright-cache.js', 'playwright-peer.js']) {
     await copyFile(new URL('../' + file, import.meta.url), join(dir, file));
   }
   for (const file of [binary, chrome]) await writeFile(file, '', { mode: 0o700 });

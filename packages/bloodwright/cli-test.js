@@ -131,7 +131,7 @@ export function testArguments(args) {
   };
   return { paths, options: {
     overrides, config: values.config, project: values.project, grep: values.grep, grepInvert: values['grep-invert'], durations: values.durations,
-    executablePath: values['executable-path'], headless: values.headed ? false : values.headless, chromiumSandbox: !values['no-sandbox'],
+    executablePath: values['executable-path'], headless: values.headed ? false : values.headless, chromiumSandbox: values['no-sandbox'] ? false : undefined,
     shareBrowser: values['no-share-browser'] ? false : values['share-browser'], list: values.list, noDeps: values['no-deps'], passWithNoTests: values['pass-with-no-tests'],
     lastFailed: values['last-failed'], lastFailedFile: values['last-failed-file'], onlyChanged: values['only-changed'],
     testList: values['test-list'], testListInvert: values['test-list-invert'], shardWeights: shardWeights(),

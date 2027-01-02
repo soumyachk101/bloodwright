@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { openRawWebSocketTransport, pipeTransport, webSocketTransport } from './cdp-transport.js';
-import { launchBrowser, launchBrowserPipe, operationTimeout, timeoutSignal } from './launcher.js';
+import { discoverBrowser, launchBrowser, launchBrowserPipe, operationTimeout, timeoutSignal } from './launcher.js';
+import { sandboxOptional, startBrowser } from './linux-sandbox.js';
 
 const maxDiscoveryBytes = 65_536;
 
@@ -360,7 +361,7 @@ async function launchPipe(options, timeout, signal, fallbackToWebSocket = false)
     if (fallbackToWebSocket && local.engine === 'blood' && /^CDP pipe (?:closed|failed)$/.test(error.message)) {
       return launchWebSocket(options, timeout, signal);
     }
-    throw new Error('Browser exited before its DevTools pipe was ready or did not respond: ' + error.message, { cause: error });
+    throw new Error('Browser exited before its DevTools pipe was ready or did not respond: ' + error.message + local.exitHelp, { cause: error });
   } finally {
     signal?.removeEventListener('abort', abort);
   }
@@ -371,6 +372,15 @@ export async function connectDirect(endpoint, { timeout } = {}) {
 }
 
 export async function launchDirect(options = {}, signal) {
+  if (!options[sandboxOptional] || options.cdpUrl !== undefined) return launchOnce(options, signal);
+  const browser = await discoverBrowser(options);
+  return startBrowser(browser, options, () => {
+    signal?.throwIfAborted();
+    return launchOnce({ ...options, ...browser }, signal);
+  });
+}
+
+async function launchOnce(options, signal) {
   const timeout = operationTimeout(options.timeout);
   if (options.profile !== undefined) {
     if (typeof options.profile !== 'string' || !options.profile) throw new TypeError('Profile must be a non-empty directory path');

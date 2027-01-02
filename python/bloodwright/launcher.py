@@ -15,6 +15,8 @@ from threading import Event, Lock, RLock, Thread
 from typing import BinaryIO, Literal
 from urllib.parse import urlsplit
 
+from .linux_sandbox import find_headless_shell, sandbox_launch
+
 
 Engine = Literal["auto", "blood", "chromium"]
 BrowserEngine = Literal["blood", "chromium"]
@@ -93,6 +95,7 @@ def discover_browser(
     engine: Engine = "auto",
     executable_path: str | os.PathLike | None = None,
     env: Mapping[str, str] | None = None,
+    headless: bool = False,
 ) -> tuple[str, BrowserEngine]:
     if engine not in ("auto", "blood", "chromium"):
         raise ValueError("Unknown browser engine")
@@ -116,6 +119,8 @@ def discover_browser(
                 and not (env is not None and ("PATH" in env or "Path" in env))):
             if binary := _find_binary(os.path.join(home, ".local", "bin", "blood-browser"), search_path):
                 return binary, kind
+    if headless and engine != "blood" and (shell := find_headless_shell(search_env)):
+        return shell, "chromium"
     raise FileNotFoundError("No supported browser found; install one or set BLOODWRIGHT_BROWSER_PATH")
 
 
@@ -231,16 +236,17 @@ def pipe_launch_options(
     """
     flags = launch_args("chromium", "", headless=headless, args=args, low_memory=low_memory,
                         autoplay=autoplay, mute_audio=mute_audio)
+    sandbox, sandbox_args, sandbox_env = sandbox_launch(executable_path, args=args, env=env)
     return {
         "executable_path": executable_path,
         "headless": headless,
-        "args": [flag for flag in flags if not _PIPE_MANAGED.match(flag)],
+        "args": [*sandbox_args, *(flag for flag in flags if not _PIPE_MANAGED.match(flag))],
         # Playwright mutes headless audio and disables the back/forward cache, which Bloodwright leaves
         # to `mute_audio` and `low_memory`.
         "ignore_default_args": ([] if mute_audio else ["--mute-audio"])
         + ([] if low_memory else ["--disable-back-forward-cache"]),
-        "chromium_sandbox": True,
-        "env": _browser_environment(env),
+        "chromium_sandbox": sandbox,
+        "env": _browser_environment({**(env or {}), **sandbox_env}),
         "timeout": timeout,
         "slow_mo": slow_mo,
     }
@@ -440,14 +446,19 @@ def launch_browser(
     env: Mapping[str, str] | None = None,
     timeout: float | None = None,
     _cancel: Event | None = None,
+    _replaces_playwright: bool = False,
 ) -> BrowserProcess:
     wait = timeout_seconds(timeout)
-    executable, kind = discover_browser(engine=engine, executable_path=executable_path, env=env)
+    executable, kind = discover_browser(engine=engine, executable_path=executable_path, env=env, headless=headless)
     profile = tempfile.TemporaryDirectory(prefix="bloodwright-")
     start_new_session = os.name == "posix"
     try:
         flags = launch_args(kind, profile.name, headless=headless, args=args, low_memory=low_memory,
                             autoplay=autoplay, mute_audio=mute_audio)
+        if kind == "chromium":
+            sandbox, sandbox_args, sandbox_env = sandbox_launch(executable, args=args, env=env, optional=_replaces_playwright)
+            flags = [*([] if sandbox else ["--no-sandbox"]), *sandbox_args, *flags]
+            env = {**(env or {}), **sandbox_env}
         process, pipe = _spawn(
             [executable, *flags], kind == "chromium", stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE, env=_browser_environment(env), start_new_session=start_new_session,

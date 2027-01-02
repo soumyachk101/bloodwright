@@ -5,4 +5,4 @@ export { CDPClient, connectDirect, launchDirect } from './direct.js';
 
 const playwright = loadPeer('playwright');
 export const { _android, _electron, devices, errors, firefox, request, selectors, webkit } = playwright;
-export const chromium = withBloodwright(playwright.chromium);
+export const chromium = withBloodwright(playwright.chromium, { replacesPlaywright: true });

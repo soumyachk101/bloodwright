@@ -181,6 +181,7 @@
     "devtools.d.ts",
     "launch.js",
     "launcher.js",
+    "linux-sandbox.js",
     "dom-snapshot.js",
     "snapshot.js",
     "snapshot.d.ts",

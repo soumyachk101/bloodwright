@@ -3,7 +3,9 @@
 //   compat -> 'bloodwright-core/compat'   (today's documented one-line swap: Playwright + Bloodwright launch flags)
 //   engine -> 'bloodwright-core/runner'   (Bloodwright's own direct-CDP engine, today only used by `bloodwright test`)
 //   py-stock, py-compat -> script.py with 'playwright.sync_api' and 'bloodwright.sync_api' (needs --python with Playwright installed)
+//   engine@<path>, compat@<path>, stock@<path> -> the same with that browser; `@default` leaves the choice to the library
 //   shared -> the engine, with every process given its own context in one shared browser (broker prototype)
+// A browser that uses the setuid sandbox hides its memory from other users: run as root with --user <uid> to start the scripts as that user.
 // Linux only. Run: node benchmarks/default-swap/bench.mjs --browser <chrome or headless shell> [--rounds 7] [--parallel 1,4,8] [--iterations 1,50]
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -16,9 +18,10 @@ import { launchBrowser } from '../../packages/bloodwright/launcher.js';
 
 const { values } = parseArgs({ options: {
   browser: { type: 'string' }, rounds: { type: 'string', default: '7' }, parallel: { type: 'string', default: '1,4,8' },
-  iterations: { type: 'string', default: '1,50' }, arms: { type: 'string', default: 'stock,compat,engine' }, output: { type: 'string' }, python: { type: 'string', default: 'python3' },
+  iterations: { type: 'string', default: '1,50' }, arms: { type: 'string', default: 'stock,compat,engine' }, output: { type: 'string' }, user: { type: 'string' }, python: { type: 'string', default: 'python3' },
 } });
-if (!values.browser) throw new Error('--browser is required');
+if (!values.browser && values.arms.split(',').some(arm => !arm.includes('@'))) throw new Error('--browser is required');
+const user = values.user === undefined ? {} : { uid: Number(values.user), gid: Number(values.user) };
 const script = fileURLToPath(new URL('./script.mjs', import.meta.url));
 const pkg = fileURLToPath(new URL('../../packages/bloodwright/', import.meta.url));
 const fixture = `<!doctype html><meta charset=utf-8><title>Team Todos</title><link rel=icon href="data:,">
@@ -36,10 +39,13 @@ async function pss(pid) {
   try {
     const text = await readFile(`/proc/${pid}/smaps_rollup`, 'utf8');
     return Number(/^Pss:\s+(\d+) kB$/m.exec(text)?.[1] ?? 0) / 1024;
-  } catch { return 0; }
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ESRCH') return 0;
+    throw error;
+  }
 }
 async function isBrowser(pid) {
-  try { return /chrom|headless_shell|headless-shell/.test((await readFile(`/proc/${pid}/cmdline`, 'utf8')).split('\0')[0]); } catch { return false; }
+  try { return /chrom|headless_shell|headless-shell|blood-browser/.test((await readFile(`/proc/${pid}/cmdline`, 'utf8')).split('\0')[0]); } catch { return false; }
 }
 async function sample(roots) {
   const children = await processChildren();
@@ -51,15 +57,17 @@ async function sample(roots) {
   return { total, browser, other: total - browser };
 }
 
-async function trial(arm, n, iterations) {
+async function trial(name, n, iterations) {
+  const [arm, chosen = values.browser] = name.split('@');
+  const browser = chosen === 'default' ? undefined : chosen;
   const started = performance.now();
   // The shared browser starts inside the timed window and its memory is sampled with the agents.
-  const shared = arm === 'shared' ? await launchBrowser({ executablePath: values.browser, engine: 'chromium' }) : undefined;
+  const shared = arm === 'shared' ? await launchBrowser({ executablePath: browser, engine: 'chromium' }) : undefined;
   const python = arm.startsWith('py-');
   const command = python ? [values.python, [script.replace(/mjs$/, 'py'), arm.slice(3), url, String(iterations)]] : [process.execPath, [script, arm, url, String(iterations)]];
   const children = Array.from({ length: n }, () => spawn(...command, {
-    cwd: pkg, stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, PYTHONPATH: fileURLToPath(new URL('../../python', import.meta.url)), BLOODWRIGHT_BROWSER_PATH: values.browser, BENCH_EXECUTABLE: values.browser, ...shared && { BENCH_CDP: shared.endpoint } },
+    ...user, cwd: pkg, stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, PYTHONPATH: fileURLToPath(new URL('../../python', import.meta.url)), ...browser && { BLOODWRIGHT_BROWSER_PATH: browser, BENCH_EXECUTABLE: browser }, ...shared && { BENCH_CDP: shared.endpoint } },
   }));
   let running = n;
   const outputs = children.map(child => { let text = ''; child.stdout.on('data', chunk => { text += chunk; }); child.once('exit', () => { running--; }); return () => text; });

@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { sandboxLaunch, sandboxOptional, startBrowser } from './linux-sandbox.js';
 import { browserEnvironment, discoverBrowser, launchArgs, launchBrowser, operationTimeout, opensPage } from './launcher.js';
 
 const supportedOptions = new Set([
@@ -29,13 +30,14 @@ const pipeManaged = /^--(?:remote-debugging-(?:address|port)|user-data-dir|headl
 // Playwright's own launch talks CDP over a pipe. Attaching over a WebSocket made Chromium page loads with
 // hundreds of ES modules ~1.5x slower, so local Chromium launches go through it with Bloodwright's flags.
 function pipeOptions(executablePath, options) {
-  const { headless = true, chromiumSandbox, ignoreDefaultArgs, muteAudio = false, lowMemory = true } = options;
+  const { headless = true, ignoreDefaultArgs, muteAudio = false, lowMemory = true } = options;
+  const sandbox = sandboxLaunch(executablePath, options);
   const args = launchArgs('chromium', '', { ...options, chromiumSandbox: true, proxy: undefined })
     .filter(flag => !pipeManaged.test(flag));
   return {
     executablePath,
     headless,
-    args,
+    args: [...sandbox.args, ...args],
     // Playwright mutes headless audio and disables the back/forward cache, which Bloodwright leaves to
     // `muteAudio` and `lowMemory`.
     ignoreDefaultArgs: [
@@ -43,8 +45,8 @@ function pipeOptions(executablePath, options) {
       ...(muteAudio ? [] : ['--mute-audio']),
       ...(lowMemory ? [] : ['--disable-back-forward-cache']),
     ],
-    chromiumSandbox: chromiumSandbox !== false,
-    env: browserEnvironment(options.env),
+    chromiumSandbox: sandbox.options.chromiumSandbox !== false,
+    env: browserEnvironment({ ...options.env, ...sandbox.env }),
     timeout: operationTimeout(options.timeout),
     slowMo: options.slowMo,
     proxy: options.proxy,
@@ -68,10 +70,12 @@ export async function launchTrackedChromium(browserType, executablePath, options
   }
 }
 
-export async function launch(browserType, options = {}, { useProxy = () => undefined } = {}) {
+/** `replacesPlaywright` is for the entry points that people swap Playwright's import for. The CLI and the MCP server also launch through here. */
+export async function launch(browserType, options = {}, { replacesPlaywright = false, useProxy = () => undefined } = {}) {
   for (const key of Object.keys(options)) {
     if (!supportedOptions.has(key)) throw new TypeError('Unsupported Bloodwright launch option: ' + key);
   }
+  options = { ...options, [sandboxOptional]: replacesPlaywright };
   const { cdpUrl, timeout, slowMo, headers, proxy, downloadsPath } = options;
   const connectOptions = { timeout, slowMo, headers };
   if (downloadsPath !== undefined) {
@@ -90,8 +94,10 @@ export async function launch(browserType, options = {}, { useProxy = () => undef
   // A startup page needs the browser's default context, which only CDP attachment exposes.
   const startupPage = opensPage(args) || ignoreDefaultArgs === true
     || (Array.isArray(ignoreDefaultArgs) && ignoreDefaultArgs.includes('--no-startup-window'));
-  if (engine === 'chromium' && !startupPage) return browserType.launch(pipeOptions(executablePath, options));
-  const local = await launchBrowser({ ...options, executablePath, engine });
+  if (engine === 'chromium' && !startupPage) {
+    return startBrowser({ executablePath, engine }, options, () => browserType.launch(pipeOptions(executablePath, options)));
+  }
+  const local = await startBrowser({ executablePath, engine }, options, () => launchBrowser({ ...options, executablePath, engine }));
   try {
     const browser = await connect(local.endpoint);
     // A startup page lives in the default context, so it has to stay reachable.
@@ -112,10 +118,10 @@ export async function launch(browserType, options = {}, { useProxy = () => undef
   }
 }
 
-export function withBloodwright(browserType) {
+export function withBloodwright(browserType, settings) {
   return new Proxy(browserType, {
     get(target, property) {
-      if (property === 'launch') return (options) => launch(target, options);
+      if (property === 'launch') return (options) => launch(target, options, settings);
       const value = Reflect.get(target, property, target);
       return typeof value === 'function' ? value.bind(target) : value;
     },

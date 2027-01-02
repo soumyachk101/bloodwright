@@ -164,6 +164,43 @@ Medians on the machine above with `chrome-headless-shell`, arm order shuffled. S
 - **Bundle.** It saves 4 ms with one worker and nothing with three, and would need a build step for the published package.
 - **Page setup.** It already sends its commands in one batch. Most of the time is Chrome starting a renderer.
 
+## Ubuntu 23.10 and later
+
+These systems let only approved programs create user namespaces, which Chrome's sandbox needs. Google Chrome is approved and `chrome-headless-shell` is not. Playwright is unaffected because it turns the sandbox off. Bloodwright keeps it on, so it had to use full Chrome there. It now starts the shell with the setuid sandbox helper that an installed Google Chrome, Edge, Brave or Debian Chromium ships, which leaves the sandbox on.
+
+GitHub-hosted Ubuntu 24.04, 4 CPUs, restriction on, medians of 7 rounds, wall time and peak PSS. Raw rows are in `benchmarks/default-swap/results/ubuntu-24.04-sandbox.json`.
+
+| Case | Stock default | Engine before (full Chrome) | Engine now (shell, sandboxed) | `compat` before | `compat` now |
+|---|---:|---:|---:|---:|---:|
+| 1 process, 1 iteration | 551 ms, 300 MiB | 393 ms, 339 MiB | 259 ms, 212 MiB | 648 ms, 392 MiB | 488 ms, 268 MiB |
+| 4 processes, 1 iteration | 1,055 ms, 750 MiB | 874 ms, 675 MiB | 510 ms, 414 MiB | 1,296 ms, 894 MiB | 902 ms, 612 MiB |
+| 1 process, 50 iterations | 3,847 ms, 427 MiB | 1,758 ms, 444 MiB | 1,146 ms, 322 MiB | 3,956 ms, 533 MiB | 3,674 ms, 407 MiB |
+
+Turning the sandbox off instead gives 248 ms and 212 MiB, 452 ms and 407 MiB, and 1,101 ms and 320 MiB for the engine.
+
+Two setups have no usable helper:
+
+- **GitHub-hosted runners.** Their image removes the setuid bit from Chrome's helper. The table needed `chown root:root` and `chmod 4755` on `/opt/google/chrome/chrome-sandbox`, which are the package's own permissions.
+- **No helper and no full browser, only Playwright's shell.** An AppArmor profile that allows the shell keeps the sandbox, but needs root once.
+
+There, the entry points that replace Playwright (`compat`, `bloodwright-core/test`, `bloodwright test`, and Python's `sync_api` and `async_api`) run the shell without its sandbox and print a warning. A page that exploits a browser bug could then reach everything the user's account can, which is already the case in Playwright. The CLI, MCP and direct APIs keep the sandbox: they use full Chrome, or fail with a message that says why. So does `chromiumSandbox: true`.
+
+The unchanged GitHub image, on another machine, with `compat`. Raw rows are in `benchmarks/default-swap/results/ubuntu-24.04-github-image.json`.
+
+| Case | Stock default | `compat` before (full Chrome) | `compat` now (shell, no sandbox) |
+|---|---:|---:|---:|
+| 1 process, 1 iteration | 624 ms, 301 MiB | 763 ms, 391 MiB | 549 ms, 265 MiB |
+| 4 processes, 1 iteration | 1,206 ms, 719 MiB | 1,508 ms, 867 MiB | 970 ms, 620 MiB |
+| 1 process, 50 iterations | 4,070 ms, 424 MiB | 4,725 ms, 531 MiB | 3,952 ms, 406 MiB |
+
+Root, and containers that block user namespaces as Docker does by default, are treated the same way, and there it concerns every Chromium browser. Before launching, Bloodwright checks whether a user namespace can be created, so a container that allows them keeps the sandbox. `compat` in a default Docker container as root, where it did not launch before, over 7 rounds on a development VM:
+
+| Case | Stock default | `compat` now |
+|---|---:|---:|
+| 1 process, 1 iteration | 502 ms, 302 MiB | 427 ms, 268 MiB |
+| 4 processes, 1 iteration | 783 ms, 747 MiB | 649 ms, 620 MiB |
+| 1 process, 50 iterations | 3,806 ms, 422 MiB | 3,754 ms, 404 MiB |
+
 ## Reproduce
 
 ```sh

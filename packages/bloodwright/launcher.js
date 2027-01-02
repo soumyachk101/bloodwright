@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { accessSync, constants, readFileSync } from 'node:fs';
+import { accessSync, constants } from 'node:fs';
 import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { sandboxBlocked, sandboxLaunch, sandboxOptional } from './linux-sandbox.js';
 import { findHeadlessShell } from './playwright-cache.js';
 import { loadPeer } from './playwright-peer.js';
 
@@ -157,19 +158,6 @@ export async function findBloodBrowser(env = process.env, searchInstalled = true
   }
 }
 
-/**
- * Ubuntu and some hardened kernels let only approved browsers, such as an installed Google Chrome, create the user
- * namespaces that the sandbox needs. `chrome-headless-shell` exits at launch there unless its sandbox is off.
- */
-function sandboxRestricted() {
-  if (process.platform !== 'linux') return false;
-  const setting = name => {
-    try { return readFileSync('/proc/sys/' + name, 'utf8').trim(); } catch { return; }
-  };
-  return setting('kernel/apparmor_restrict_unprivileged_userns') === '1' || setting('kernel/unprivileged_userns_clone') === '0'
-    || setting('user/max_user_namespaces') === '0';
-}
-
 const extensionSwitch = /^--(?:load-extension|disable-extensions-except)=/;
 
 /**
@@ -177,7 +165,7 @@ const extensionSwitch = /^--(?:load-extension|disable-extensions-except)=/;
  * the full browser: the shell has no extensions, and an older build can discard a newer browser's profile data.
  */
 export async function discoverBrowser({
-  engine = 'auto', executablePath, channel, headless = true, profile, args = [], chromiumSandbox, env = {},
+  engine = 'auto', executablePath, channel, headless = true, profile, args = [], chromiumSandbox, env = {}, [sandboxOptional]: optional,
 } = {}) {
   if (!['auto', 'blood', 'chromium'].includes(engine)) throw new Error('Unknown browser engine');
   const searchEnv = { ...process.env, ...env };
@@ -198,8 +186,8 @@ export async function discoverBrowser({
   }
   if (engine !== 'blood') {
     const shell = headless ? findHeadlessShell(searchEnv) : undefined;
-    const sandboxed = chromiumSandbox !== false && !args.includes('--no-sandbox');
-    if (shell && profile === undefined && !args.some(arg => extensionSwitch.test(arg)) && !(sandboxed && sandboxRestricted())) {
+    if (shell && profile === undefined && !args.some(arg => extensionSwitch.test(arg))
+      && !sandboxBlocked(shell, { args, chromiumSandbox, env, [sandboxOptional]: optional })) {
       return { executablePath: shell, engine: 'chromium' };
     }
     for (const name of chromiumNames) {
@@ -447,12 +435,14 @@ async function launchLocal(options, pipeTransport, signal) {
     signal?.throwIfAborted();
     // The pipe lets Chromium exit when its parent goes away.
     const lifecyclePipe = browser.engine === 'chromium' && !pipeTransport;
-    const flags = launchArgs(browser.engine, profile, options, pipeTransport);
+    const sandbox = browser.engine === 'chromium' ? sandboxLaunch(browser.executablePath, options) : { options, args: [], env: {} };
+    const flags = [...sandbox.args, ...launchArgs(browser.engine, profile, sandbox.options, pipeTransport)];
     // Blood Browser's own `about:blank` does not count; only a page the caller asked for does.
     startupPage = browser.engine === 'chromium' ? !flags.includes('--no-startup-window') : opensPage(options.args);
     child = spawn(browser.executablePath, lifecyclePipe ? ['--remote-debugging-pipe', ...flags] : flags, {
       env: browserEnvironment({
         ...options.env,
+        ...sandbox.env,
         ...(process.platform === 'linux' && parent && !persistentProfile ? { [trackedProfileEnv]: profile } : {}),
       }),
       stdio: ['ignore', 'ignore', 'pipe', ...(lifecyclePipe || pipeTransport ? ['pipe', 'pipe'] : [])],
@@ -535,19 +525,21 @@ async function launchLocal(options, pipeTransport, signal) {
       }
     })();
   }
+  const blocked = browser.engine === 'chromium' ? sandboxBlocked(browser.executablePath, options) : undefined;
+  const exitHelp = blocked ? '. ' + blocked : '';
   const deadline = timeout ? performance.now() + timeout : Infinity;
   try {
     if (pipeTransport) {
       await once(child, 'spawn');
       signal?.throwIfAborted();
       const [pipeIn, pipeOut] = pipes;
-      return { child, pid: child.pid, pipeIn, pipeOut, close, startupPage, persistentProfile, engine: browser.engine };
+      return { child, pid: child.pid, pipeIn, pipeOut, exitHelp, close, startupPage, persistentProfile, engine: browser.engine };
     }
     while (performance.now() < deadline) {
       signal?.throwIfAborted();
       if (spawnError) throw spawnError;
       if (child.exitCode !== null || child.signalCode !== null) {
-        throw new Error('Browser exited before its DevTools endpoint was ready');
+        throw new Error('Browser exited before its DevTools endpoint was ready' + exitHelp);
       }
       const activePort = await readPort();
       const [port, path = ''] = activePort.trim().split(/\r?\n/);

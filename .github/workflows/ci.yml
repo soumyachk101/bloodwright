@@ -72,6 +72,7 @@ jobs:
   javascript:
     name: JavaScript / TypeScript
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: packages/bloodwright
@@ -92,6 +93,14 @@ jobs:
       - name: Load Chrome into memory
         run: cat "$(dirname "$(readlink -f "$(command -v google-chrome)")")"/{chrome,*.so,*.pak,*.bin,*.dat,locales/en-US.pak} > /dev/null
       - run: npm test
+      - name: Check Docker's limits on the browser's sandbox
+        run: |
+          set -o pipefail
+          for user in root pwuser; do
+            docker run --rm --init --user $user -e HOME=/tmp -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo/packages/bloodwright \
+              mcr.microsoft.com/playwright:v1.66.1-noble node --test --test-name-pattern='blocked sandbox' test/headless-shell.test.js | tee docker.log
+            if grep -q SKIP docker.log; then exit 1; fi
+          done
 
   native-driver:
     name: Native Blood driver (${{ matrix.target }})
