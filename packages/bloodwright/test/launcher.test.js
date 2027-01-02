@@ -99,7 +99,7 @@ test('headless launches prefer the newest complete headless shell from the Playw
     const root = join(cache, 'chromium_headless_shell-' + revision);
     const path = join(root, 'chrome-headless-shell-' + platform, 'chrome-headless-shell' + (windows ? '.exe' : ''));
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, '', { mode: 0o700 });
+    await writeFile(path, '\x7fELF', { mode: 0o700 });
     if (complete) await writeFile(join(root, 'INSTALLATION_COMPLETE'), '');
     return path;
   };

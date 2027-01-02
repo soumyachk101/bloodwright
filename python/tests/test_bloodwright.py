@@ -254,7 +254,7 @@ class LauncherTests(unittest.TestCase):
             ({"_limited": True, "_can_create_namespace": None}, on, on),
         ]
         defaults = {"_needs_approval": False, "_find_helper": None, "_approved": False, "_limited": False,
-                    "_can_create_namespace": True, "_can_run_helper": False}
+                    "_can_create_namespace": True, "_can_run_helper": False, "_is_program": True}
         for system, downloaded, installed in cases:
             with (self.subTest(system=system), warnings.catch_warnings(), patch("os.geteuid", return_value=1000),
                   patch.multiple("bloodwright.linux_sandbox",

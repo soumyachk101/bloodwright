@@ -58,6 +58,15 @@ def _can_create_namespace() -> bool | None:
     return False if status == 1 and not inconclusive else None
 
 
+def _is_program(path: str) -> bool:
+    """A script can start any browser, so its own name and profile say nothing."""
+    try:
+        with open(path, "rb") as file:
+            return file.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
 # Browsers that exited because they could not start their sandbox.
 _failed: set[str] = set()
 
@@ -170,9 +179,9 @@ def _inspect(executable_path: str, args: Sequence[str], env: Mapping[str, str]) 
     if os.geteuid() == 0:
         return None, _ROOT_HELP
     cache = playwright_cache(env)
-    # Other browsers may be wrapper scripts or have an AppArmor profile of their own.
-    downloaded = (os.path.basename(executable_path) == "chrome-headless-shell"
-                  or cache is not None and cache in Path(executable_path).parents)
+    # Other browsers may have an AppArmor profile of their own.
+    downloaded = ((os.path.basename(executable_path) == "chrome-headless-shell"
+                   or cache is not None and cache in Path(executable_path).parents) and _is_program(executable_path))
     blocked = _limited() and _can_create_namespace() is False and (downloaded or not _can_run_helper())
     if blocked or executable_path in _failed:
         helper = _find_helper(env, args)

@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, sep } from 'node:path';
@@ -108,10 +108,25 @@ const approved = memoize(executablePath => {
   return confined(label);
 });
 
-/** Playwright's downloads, which no system approves by default. Other browsers may be wrapper scripts or have a profile of their own. */
+/** A script can start any browser, so its own name and profile say nothing. */
+const isProgram = memoize(path => {
+  let file;
+  try {
+    file = openSync(path);
+    const start = Buffer.alloc(4);
+    readSync(file, start);
+    return start.toString('latin1') === '\x7fELF';
+  } catch {
+    return false;
+  } finally {
+    if (file !== undefined) closeSync(file);
+  }
+});
+
+/** Playwright's downloads, which no system approves by default. Other browsers may have a profile of their own. */
 function isDownloaded(executablePath, env) {
   const cache = playwrightCache(env);
-  return basename(executablePath) === 'chrome-headless-shell' || Boolean(cache && executablePath.startsWith(cache + sep));
+  return (basename(executablePath) === 'chrome-headless-shell' || Boolean(cache && executablePath.startsWith(cache + sep))) && isProgram(executablePath);
 }
 
 const keepsSandbox = ({ chromiumSandbox, args = [] }) => chromiumSandbox !== false && !args.includes('--no-sandbox');
