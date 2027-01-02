@@ -303,10 +303,12 @@ test('runner infers baseURL from a single webServer port unless use overrides it
     };
   `);
   const { stdout } = await run(path, '--config', config, '--executable-path', '/missing-browser');
-  assert.deepEqual(stdout.trim().split('\n'), [
+  const lines = stdout.trim().split('\n');
+  // The two projects run in parallel workers, so their log lines can arrive in either order.
+  assert.deepEqual(lines.slice(0, 2).sort(), [
     'baseURL:http://localhost:' + port, 'baseURL:http://localhost:' + port + '/explicit/',
-    '2 passed, 0 failed, 0 skipped',
-  ]);
+  ].sort());
+  assert.equal(lines[2], '2 passed, 0 failed, 0 skipped');
 });
 
 test('page waitForURL matches current and future URLs, and resolves strings against baseURL only', live, async (t) => {
